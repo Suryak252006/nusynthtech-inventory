@@ -7,6 +7,8 @@ Workflow: Request -> Groq AI Parse -> Stock Check -> Issue OR Draft PO -> Approv
 import json
 import os
 import re
+import urllib.request
+import urllib.error
 from datetime import datetime
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
@@ -21,6 +23,76 @@ STATIC_DIR = BASE_DIR / "static"
 STATE_FILE = OUT_DIR / "level4_live_state.json"
 
 TODAY_STR = "2026-12-01"
+
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "")
+
+
+def sb_request(method: str, table: str, query: str = "", payload=None):
+    """Lightweight Supabase PostgREST client (stdlib only, zero extra deps)."""
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        return None
+    url = f"{SUPABASE_URL}/rest/v1/{table}{('?' + query) if query else ''}"
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(url, data=data, method=method)
+    req.add_header("apikey", SUPABASE_KEY)
+    req.add_header("Authorization", f"Bearer {SUPABASE_KEY}")
+    req.add_header("Content-Type", "application/json")
+    req.add_header("Prefer", "return=representation")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = resp.read().decode("utf-8")
+            return json.loads(body) if body else []
+    except Exception as e:
+        print(f"[Supabase Sync Warning] {method} {table}: {e}")
+        return None
+
+
+def sync_item_to_sb(item: dict):
+    sb_request("PATCH", "inventory_position", f"item_code=eq.{item['Item Code']}", {
+        "book_soh": item["Book_SOH"],
+        "usable_soh": item["Usable_SOH"],
+        "open_po_qty": item["Open_PO_Qty"],
+        "effective_soh": item["Effective_SOH"],
+        "expired_flag": item["Expired_Flag"],
+    })
+
+
+def sync_txn_to_sb(txn: dict):
+    sb_request("POST", "stock_transactions", "", {
+        "txn_id": txn["txn_id"],
+        "txn_type": txn["type"],
+        "item_code": txn["item_code"],
+        "item_name": txn["item_name"],
+        "qty": txn["qty"],
+        "unit": txn["unit"],
+        "project_or_po": txn["project"],
+        "actor": txn["by"],
+    })
+
+
+def sync_po_to_sb(po: dict, is_new: bool = False):
+    row = {
+        "po_id": po["po_id"],
+        "vendor_code": po.get("vendor_code"),
+        "vendor_name": po.get("vendor_name"),
+        "item_code": po.get("item_code"),
+        "item_name": po.get("item_name"),
+        "qty": po.get("qty", 0),
+        "received_qty": po.get("received_qty", 0),
+        "pending_qty": po.get("pending_qty", po.get("qty", 0)),
+        "unit": po.get("unit"),
+        "rate_ex_gst": po.get("rate_ex_gst", 0),
+        "total_ex_gst": po.get("total_ex_gst", round(float(po.get("qty", 0)) * float(po.get("rate_ex_gst", 0)), 2)),
+        "expected_date": po.get("expected_date"),
+        "days_overdue": po.get("days_overdue", 0),
+        "status": po.get("status", "DRAFT"),
+        "reason": po.get("reason", ""),
+    }
+    if is_new:
+        sb_request("POST", "purchase_orders", "", row)
+    else:
+        sb_request("PATCH", "purchase_orders", f"po_id=eq.{po['po_id']}", row)
 
 
 def init_state() -> dict:
@@ -274,11 +346,14 @@ class AppHandler(BaseHTTPRequestHandler):
             item["Book_SOH"] = round(item["Book_SOH"] - qty, 3)
             item["Effective_SOH"] = round(item["Usable_SOH"] + item["Open_PO_Qty"], 3)
             txn_id = f"LIVE-{len(state['live_txns'])+1:04d}"
-            state["live_txns"].insert(0, {
+            txn_obj = {
                 "txn_id": txn_id, "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
                 "type": "ISSUE", "item_code": code, "item_name": item["Item Name"],
                 "qty": -qty, "unit": item["Unit"], "project": project, "by": requester,
-            })
+            }
+            state["live_txns"].insert(0, txn_obj)
+            sync_item_to_sb(item)
+            sync_txn_to_sb(txn_obj)
             # Auto-draft PO if Effective_SOH dropped below Reorder_Level
             auto_po = None
             if item["Effective_SOH"] < item["Reorder_Level"]:
@@ -300,6 +375,7 @@ class AppHandler(BaseHTTPRequestHandler):
                         "reason": f"Auto-triggered after {txn_id} dropped SOH below RL ({item['Reorder_Level']})",
                     }
                     state["draft_pos"].append(auto_po)
+                    sync_po_to_sb(auto_po, is_new=True)
             save_state(state)
             self._send_json({"ok": True, "txn_id": txn_id, "auto_po": auto_po, "state": state})
             return
@@ -312,22 +388,28 @@ class AppHandler(BaseHTTPRequestHandler):
                 return
             po["status"] = "APPROVED"
             new_po_no = f"PO-26-{69 + len(state['open_pos']) - 3:03d}"
-            state["open_pos"].insert(0, {
+            new_open = {
                 "po_id": new_po_no, "vendor_code": po["vendor_code"], "vendor_name": po["vendor_name"],
                 "item_code": po["item_code"], "item_name": po["item_name"],
                 "qty": po["qty"], "received_qty": 0.0, "pending_qty": po["qty"],
                 "unit": po["unit"], "rate_ex_gst": po["rate_ex_gst"],
                 "expected_date": po["expected_date"], "days_overdue": 0, "status": "OPEN",
-            })
+            }
+            state["open_pos"].insert(0, new_open)
             item = next((x for x in state["inventory"] if x["Item Code"] == po["item_code"]), None)
             if item:
                 item["Open_PO_Qty"] = round(item["Open_PO_Qty"] + po["qty"], 3)
                 item["Effective_SOH"] = round(item["Usable_SOH"] + item["Open_PO_Qty"], 3)
-            state["live_txns"].insert(0, {
+                sync_item_to_sb(item)
+            txn_obj = {
                 "txn_id": new_po_no, "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
                 "type": "APPROVE_PO", "item_code": po["item_code"], "item_name": po["item_name"],
                 "qty": po["qty"], "unit": po["unit"], "project": po["vendor_name"], "by": body.get("actor") or "Approver",
-            })
+            }
+            state["live_txns"].insert(0, txn_obj)
+            sync_po_to_sb(po, is_new=False)
+            sync_po_to_sb(new_open, is_new=True)
+            sync_txn_to_sb(txn_obj)
             save_state(state)
             self._send_json({"ok": True, "po_no": new_po_no, "state": state})
             return
@@ -354,12 +436,16 @@ class AppHandler(BaseHTTPRequestHandler):
                     item["Expired_Flag"] = "OK"
                 item["Open_PO_Qty"] = round(max(0.0, item["Open_PO_Qty"] - recv), 3)
                 item["Effective_SOH"] = round(item["Usable_SOH"] + item["Open_PO_Qty"], 3)
+                sync_item_to_sb(item)
             txn_id = f"GRN-LIVE-{len(state['live_txns'])+1:04d}"
-            state["live_txns"].insert(0, {
+            txn_obj = {
                 "txn_id": txn_id, "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
                 "type": "GRN_HOLD" if hold else "GRN", "item_code": po["item_code"], "item_name": po["item_name"],
                 "qty": recv, "unit": po["unit"], "project": f"{po_id}{' (QC HOLD)' if hold else ''}", "by": body.get("actor") or "Stores - Manju",
-            })
+            }
+            state["live_txns"].insert(0, txn_obj)
+            sync_po_to_sb(po, is_new=False)
+            sync_txn_to_sb(txn_obj)
             save_state(state)
             self._send_json({"ok": True, "txn_id": txn_id, "hold": hold, "recv": recv, "state": state})
             return
@@ -372,7 +458,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 return
             qty = float(body.get("qty") or item["Reorder_Qty"])
             po_id = f"DRAFT-{len(state['draft_pos'])+1:03d}"
-            state["draft_pos"].append({
+            new_draft = {
                 "po_id": po_id,
                 "vendor_code": item["Preferred_Vendor"],
                 "vendor_name": item["Vendor Name"],
@@ -386,7 +472,9 @@ class AppHandler(BaseHTTPRequestHandler):
                 "mov": float(item["Min Order Value (Rs)"]),
                 "status": "DRAFT",
                 "reason": body.get("reason") or "Manual PO drafted from WhatsApp request shortage",
-            })
+            }
+            state["draft_pos"].append(new_draft)
+            sync_po_to_sb(new_draft, is_new=True)
             save_state(state)
             self._send_json({"ok": True, "po_id": po_id, "state": state})
             return
