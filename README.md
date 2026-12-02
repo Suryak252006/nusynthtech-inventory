@@ -22,14 +22,23 @@ python3 app_server.py
 ---
 
 ## 2. Render Deployment
-This app requires a Supabase project at startup; it does not fall back to local JSON or CSV data.
+This app requires Supabase server configuration at startup. A temporary database outage does not terminate the web process; it never falls back to local JSON or CSV data.
 
 1. In Supabase, open the project's API settings and copy the project URL into Render as `SUPABASE_URL`.
 2. Copy the project's **service_role** (legacy) or **secret** key into Render as `SUPABASE_SERVICE_ROLE_KEY`. The existing `SUPABASE_KEY` name is also accepted for compatibility. Do not use the `anon`/publishable key.
 3. In Render, open the web service's **Environment** settings, add both variables, save, and redeploy. If creating the service from `render.yaml`, Render requests these values because they are marked `sync: false`.
-4. Check the deploy log. A successful startup prints `NuSynthTech Storekeeper Dashboard running...`; a Supabase connection-check failure includes the database/API error to investigate next.
+4. Check the deploy log. A successful process startup prints `NuSynthTech Storekeeper Dashboard running...`. `GET /healthz` checks process liveness; `GET /readyz` verifies all dashboard reads. `GET /api/state` returns 503 when Supabase is unavailable and logs the upstream failure on the server. Transient GET requests are retried once; writes are never retried automatically. The dashboard preserves its layout and provides a retry action.
 
 Treat `SUPABASE_SERVICE_ROLE_KEY` as a password: keep it only in Render's server-side environment settings, never in `static/index.html`, browser storage, or a committed file. If the key was exposed, rotate it in Supabase and update Render.
+
+## Regression checks
+
+```bash
+python -m unittest discover -s tests -p 'test_*.py'
+node --test tests/dashboard_recovery.test.cjs
+```
+
+These tests mock upstream HTTP and do not modify the live database. The browser regression simulates a 503 followed by a successful refresh and distinguishes a rendering error from a database read failure.
 
 ## 3. Deliverable Map
 | Level | Output Files |
