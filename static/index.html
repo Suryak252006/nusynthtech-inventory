@@ -286,6 +286,7 @@
       <details class="nav-group" open>
         <summary>Operations</summary>
         <button id="nav-intake" class="side-link" data-title="Lab Requests" onclick="showTab('intake', this)"><span class="nav-icon">⚗</span>Lab Requests<span class="nav-badge hidden" id="request-count">0</span></button>
+        <button id="nav-super-intelligence" class="side-link" data-title="Super Intelligence" onclick="openSuperIntelligence(this)"><span class="nav-icon">✧</span>Super Intelligence</button>
         <button id="nav-projects" class="side-link" data-title="Projects" onclick="showTab('projects', this)"><span class="nav-icon">◇</span>Projects</button>
         <button id="nav-inventory" class="side-link" data-title="Inventory" onclick="showTab('inventory', this)"><span class="nav-icon">▣</span>Inventory<span class="nav-badge hidden" id="inventory-count">0</span></button>
         <button id="nav-pos" class="side-link" data-title="Procurement" onclick="showTab('pos', this)"><span class="nav-icon">▱</span>Procurement<span class="nav-badge hidden" id="procurement-count">0</span></button>
@@ -586,8 +587,8 @@ function closeSidebar() {
   document.getElementById('sidebar-backdrop')?.classList.remove('open');
 }
 
-function openSuperIntelligence() {
-  showTab('intake', document.getElementById('nav-intake'));
+function openSuperIntelligence(btn) {
+  showTab('intake', btn || document.getElementById('nav-super-intelligence') || document.getElementById('nav-intake'));
   const panel = document.getElementById('ai-entry-panel');
   if (panel) panel.open = true;
   document.getElementById('wa-msg')?.focus();
@@ -1031,10 +1032,10 @@ async function parseWhatsApp() {
   });
   const data = await r.json();
   LAST_PARSED = data.requests || [];
-  renderParsedCards(data.engine);
+  renderParsedCards();
 }
 
-function renderParsedCards(engineName) {
+function renderParsedCards() {
   const rows = LAST_PARSED.map((req, idx) => {
     const qty = req.qty_stock_unit;
     const usable = req.usable_soh;
@@ -1082,7 +1083,7 @@ function renderParsedCards(engineName) {
       </div>
     </div>`;
   }).join('');
-  document.getElementById('wa-result').innerHTML = `<div style="font-size:12px;color:var(--muted)">Engine: <strong>${engineName || 'Active'}</strong></div>` + rows;
+  document.getElementById('wa-result').innerHTML = rows || '<div class="search-empty">No requests could be extracted from this message. Please check the message and try again.</div>';
 }
 
 function applyPack(idx, sizePerContainer) {
@@ -1217,5 +1218,6 @@ async function resetDemo() {
 
 loadState();
 </script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a63a6665a9418fe0',t:'MTc5NjIxNTIyNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a63a6665a9418fe0',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
