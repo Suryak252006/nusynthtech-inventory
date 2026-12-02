@@ -5,111 +5,390 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>NuSynthTech — Lab Inventory & Purchase Command Center</title>
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
   :root {
-    --bg: #f6f8fb; --card: #ffffff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b;
-    --primary: #0f766e; --primary-dark: #115e59; --danger: #dc2626; --danger-bg: #fef2f2;
-    --warn: #d97706; --warn-bg: #fffbeb; --ok: #15803d; --ok-bg: #f0fdf4; --info: #1d4ed8; --info-bg: #eff6ff;
+    --bg: #f4f7f8;
+    --card: #fff;
+    --border: #dfe7ed;
+    --text: #17212d;
+    --muted: #687789;
+    --primary: #087c62;
+    --primary-dark: #05634e;
+    --danger: #d85256;
+    --danger-bg: #fff0f0;
+    --warn: #b77812;
+    --warn-bg: #fff6e5;
+    --ok: #188452;
+    --ok-bg: #e9f8ef;
+    --info: #3778bb;
+    --info-bg: #ebf4ff;
+    --shadow: 0 2px 6px rgba(27, 49, 66, .05), 0 10px 24px rgba(27, 49, 66, .035);
   }
-  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
-  header { background: #0f172a; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
-  header h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
-  header .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
-  .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
-  .pill-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
-  .pill-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
-  .pill-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
-  .pill-info { background: var(--info-bg); color: var(--info); border: 1px solid #bfdbfe; }
-  nav { background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; gap: 6px; overflow-x: auto; }
-  nav button { background: none; border: none; padding: 13px 16px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
-  nav button.active { color: var(--primary); border-bottom-color: var(--primary); }
-  main { max-width: 1280px; margin: 20px auto; padding: 0 20px 40px; }
-  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
-  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
-  .kpi .label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
-  .kpi .val { font-size: 26px; font-weight: 800; margin: 6px 0 4px; }
-  .kpi .note { font-size: 12px; color: var(--muted); }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
-  .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; padding: 9px 10px; background: #f8fafc; border-bottom: 1px solid var(--border); color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
-  td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-  tr:hover td { background: #f8fafc; }
-  .btn { padding: 7px 12px; border-radius: 6px; border: none; font-size: 12px; font-weight: 600; cursor: pointer; }
+  * { box-sizing: border-box; font-family: "DM Sans", "Aptos", sans-serif; }
+  html { scrollbar-width: none; -ms-overflow-style: none; }
+  html::-webkit-scrollbar { display: none; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.5; }
+  .app-shell { min-height: 100vh; }
+  .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; width: 238px; display: flex; flex-direction: column; color: #eef7f4; background: linear-gradient(165deg, #092b30 0%, #09292e 68%, #07363a 100%); box-shadow: 8px 0 28px rgba(7, 37, 42, .08); }
+  .brand { display: flex; align-items: center; gap: 11px; min-height: 75px; margin: 0 16px; border-bottom: 1px solid rgba(213, 237, 228, .12); }
+  .brand-mark { width: 37px; height: 37px; display: grid; place-items: center; border-radius: 10px; background: #f5fbf8; color: #0b765e; font-size: 16px; font-weight: 800; }
+  .brand-name { font-size: 13px; font-weight: 700; color: #fff; }
+  .brand-sub { margin-top: 1px; color: #a9c5c3; font-size: 10px; }
+  .side-nav { flex: 1; overflow-y: auto; padding: 11px 10px 16px; scrollbar-width: none; -ms-overflow-style: none; }
+  .side-nav::-webkit-scrollbar { display: none; }
+  .nav-group { margin: 0; }
+  .nav-group > summary { list-style: none; margin: 16px 10px 6px; color: #8daead; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; cursor: pointer; }
+  .nav-group > summary::-webkit-details-marker { display: none; }
+  .nav-group > summary::after { content: "⌄"; float: right; transition: transform .15s ease; }
+  .nav-group:not([open]) > summary::after { transform: rotate(-90deg); }
+  .nav-group:first-child > summary { margin-top: 12px; }
+  .side-link { width: 100%; min-height: 36px; display: flex; align-items: center; gap: 10px; margin: 2px 0; padding: 7px 10px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #d7e5e3; text-align: left; font-size: 11px; font-weight: 600; cursor: pointer; transition: .15s ease; }
+  .side-link:hover { background: rgba(224, 247, 238, .08); color: #fff; }
+  .side-link.active { background: linear-gradient(100deg, #1a735a, #24694f); border-color: rgba(139, 218, 179, .28); color: #fff; box-shadow: inset 0 1px rgba(255,255,255,.08); }
+  .nav-icon { width: 18px; flex: 0 0 18px; color: #a9c8c0; font-size: 14px; text-align: center; }
+  .side-link.active .nav-icon { color: #ecfff3; }
+  .nav-badge { margin-left: auto; min-width: 18px; padding: 1px 6px; border-radius: 99px; background: #267c5c; color: #effff7; text-align: center; font-size: 9px; }
+  .nav-badge.alert { background: #a94b4a; }
+  .sidebar-foot { padding: 12px 18px 16px; border-top: 1px solid rgba(213,237,228,.12); color: #91aaa9; font-size: 10px; }
+  .sidebar-foot strong { display: block; color: #d9e8e4; font-size: 10px; }
+  .workspace { min-height: 100vh; margin-left: 238px; }
+  .topbar { position: sticky; top: 0; z-index: 20; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 8px 26px; border-bottom: 1px solid #e4e9ed; background: rgba(255,255,255,.96); backdrop-filter: blur(12px); }
+  .breadcrumb { display: flex; gap: 9px; align-items: center; color: #768496; font-size: 11px; white-space: nowrap; }
+  .breadcrumb strong { color: #283441; font-weight: 700; }
+  .topbar-actions { display: flex; align-items: center; gap: 10px; }
+  .global-search { position: relative; width: min(340px, 34vw); margin: 0; }
+  .global-search input { width: 100%; min-height: 34px; padding: 7px 12px 7px 34px; border-color: #d7e0e7; border-radius: 8px; box-shadow: 0 1px 2px rgba(19,39,58,.04); font-size: 11px; }
+  .search-mark { position: absolute; left: 12px; top: 6px; color: #536579; font-size: 16px; }
+  .topbar select { width: auto; min-height: 34px; padding: 6px 8px; font-size: 10px; }
+  .topbar .btn { min-height: 35px; white-space: nowrap; }
+  .topbar .btn-sm { min-height: 29px; }
+  .alert-button { position: relative; display: grid; place-items: center; width: 29px; height: 29px; padding: 0; color: #4b5c6e; font-weight: 800; }
+  .alert-button::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border: 1px solid #fff; border-radius: 50%; background: #e85d5d; }
+  .menu-toggle { display: none; }
+  main { width: 100%; max-width: 1600px; margin: 0 auto; padding: 22px 26px 36px; }
+  .page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin: 1px 0 16px; }
+  .page-heading h1 { margin: 0; font-size: 22px; line-height: 1.25; }
+  .page-heading p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+  .eyebrow { margin: 0 0 5px !important; color: #748596 !important; font-size: 9px !important; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+  .heading-actions { display: flex; align-items: center; gap: 9px; }
+  .date-chip { display: flex; align-items: center; gap: 8px; min-height: 35px; padding: 0 11px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: #344356; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .attention-banner { display: flex; align-items: center; gap: 14px; min-height: 71px; margin-bottom: 14px; padding: 12px 17px; overflow: hidden; border: 1px solid #d5ebe1; border-radius: 12px; background: linear-gradient(100deg, #eaf8f0, #dcefe6 70%, #cbe5d8); }
+  .attention-icon { display: grid; place-items: center; width: 46px; height: 46px; flex: 0 0 46px; border-radius: 13px; background: #d3f1dc; color: #188452; font-size: 22px; }
+  .attention-copy { min-width: 0; flex: 1; }
+  .attention-copy strong { display: block; font-size: 14px; }
+  .attention-copy span { display: block; margin-top: 2px; color: #536f66; font-size: 11px; }
+  .attention-banner .btn { flex: 0 0 auto; }
+  .supply-details { margin: -5px 0 14px; color: #80524e; font-size: 10px; }
+  .supply-details summary { width: fit-content; cursor: pointer; }
+  .supply-details .alert-bar { margin: 8px 0 0; }
+  .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kpi { width: 100%; text-align: left; cursor: pointer; }
+  .kpi-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .metric-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; font-size: 16px; }
+  .metric-icon.red { background: #fff0ef; color: #dc6262; }
+  .metric-icon.blue { background: #ebf4ff; color: #347ac5; }
+  .metric-icon.green { background: #e9f8ec; color: #269553; }
+  .metric-icon.amber { background: #fff5df; color: #bd8218; }
+  .dashboard-grid { display: grid; grid-template-columns: minmax(250px, .95fr) minmax(310px, 1.35fr) minmax(250px, 1fr); gap: 13px; align-items: stretch; }
+  .dashboard-column { display: grid; align-content: start; gap: 13px; min-width: 0; }
+  .dashboard-column .card { margin: 0; }
+  .critical-card { min-height: 330px; }
+  .critical-head { display: flex; align-items: flex-start; gap: 9px; }
+  .critical-head h2 { margin: 1px 0 3px; }
+  .critical-head p { margin: 0 0 12px; color: var(--muted); font-size: 10px; }
+  .action-count { padding: 2px 8px; border-radius: 99px; background: #fff0ef; color: #c94d4d; font-size: 10px; font-weight: 700; white-space: nowrap; }
+  .action-list { display: grid; gap: 7px; }
+  .action-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 16px; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 7px 9px; border: 1px solid #f1e4e3; border-radius: 9px; background: #fff9f8; text-align: left; cursor: pointer; transition: background .15s ease, transform .15s ease; }
+  .action-row:hover { background: #fff2f0; transform: translateX(2px); }
+  .action-icon { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 8px; background: #ffeded; color: #d95a59; font-size: 14px; }
+  .action-icon.amber { background: #fff3dc; color: #bd8218; }
+  .action-copy { min-width: 0; }
+  .action-copy strong { display: block; overflow: hidden; color: #27313c; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .action-copy span { display: block; overflow: hidden; margin-top: 1px; color: #778393; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+  .action-chevron { color: #768698; font-size: 17px; }
+  .action-cta { width: 100%; margin-top: 10px; min-height: 36px; }
+  .chart-card { min-height: 213px; }
+  .chart-card h2 { margin-bottom: 8px; }
+  .chart-select { width: auto; min-height: 29px; padding: 4px 8px; border-radius: 7px; font-size: 10px; }
+  .exposure-total { color: #18795f; font-size: 11px; font-weight: 700; }
+  .exposure-bars { display: grid; gap: 8px; padding: 5px 0 2px; }
+  .exposure-row { display: grid; grid-template-columns: minmax(74px, .7fr) minmax(50px, 1.7fr) auto; align-items: center; gap: 9px; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+  .exposure-label { overflow: hidden; color: #566578; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .exposure-track { height: 9px; overflow: hidden; border-radius: 99px; background: #edf2f4; }
+  .exposure-fill { height: 100%; min-width: 3px; border-radius: inherit; background: linear-gradient(90deg, #07875f, #41bd84); transition: width .3s ease; }
+  .exposure-value { color: #263648; font-size: 9px; font-weight: 700; white-space: nowrap; }
+  .chart-note { margin: 9px 0 0; color: #8a96a4; font-size: 9px; }
+  .readiness-card { min-height: 153px; }
+  .readiness-summary { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .readiness-summary p { margin: 2px 0 0; color: var(--muted); font-size: 10px; }
+  .readiness-value { color: #17212d; font-size: 24px; font-weight: 700; }
+  .readiness-track { height: 9px; margin: 12px 0 7px; overflow: hidden; border-radius: 99px; background: #e6ecef; }
+  .readiness-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #138a5e, #35b27b); transition: width .35s ease; }
+  .readiness-foot { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 9px; }
+  .text-link { padding: 0; border: 0; background: transparent; color: #17815f; font-size: 10px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .health-card { min-height: 183px; }
+  .health-content { display: flex; align-items: center; justify-content: space-around; gap: 12px; min-height: 116px; }
+  .health-ring { position: relative; display: grid; place-items: center; width: 112px; height: 112px; flex: 0 0 112px; border-radius: 50%; }
+  .health-ring::before { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: #fff; }
+  .health-ring-copy { position: relative; z-index: 1; text-align: center; }
+  .health-ring-copy strong { display: block; font-size: 20px; line-height: 1.1; }
+  .health-ring-copy span { display: block; margin-top: 3px; color: var(--muted); font-size: 8px; }
+  .health-legend { display: grid; gap: 8px; min-width: 120px; }
+  .legend-row { display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 6px; color: #425164; font-size: 9px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .legend-row strong { color: #202b39; font-size: 9px; }
+  .activity-card { min-height: 160px; }
+  .activity-list { display: grid; }
+  .activity-row { display: grid; grid-template-columns: 24px minmax(0,1fr) auto; align-items: center; gap: 8px; min-height: 34px; border-bottom: 1px solid #edf1f4; }
+  .activity-row:last-child { border-bottom: 0; }
+  .activity-icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: #e8f7ef; color: #159168; font-size: 11px; }
+  .activity-icon.po { background: #f2eaff; color: #8456c5; }
+  .activity-title { overflow: hidden; color: #2d3948; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+  .activity-time { color: #8190a0; font-size: 8px; white-space: nowrap; }
+  .quick-actions { margin: 14px 0 12px; }
+  .quick-actions h2 { margin: 0 0 8px; font-size: 13px; }
+  .quick-action-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+  .quick-action { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 7px 10px; border: 1px solid #cfe4da; border-radius: 8px; background: #f8fcf9; color: #253b37; font-size: 10px; font-weight: 600; cursor: pointer; transition: .15s ease; }
+  .quick-action:hover { border-color: #93c9af; background: #edf8f1; transform: translateY(-1px); }
+  .quick-action span { color: #14825e; font-size: 15px; }
+  .detail-drawer { margin-top: 14px; border: 1px solid var(--border); border-radius: 9px; background: #fff; box-shadow: var(--shadow); }
+  .detail-drawer summary { padding: 12px 15px; color: #536275; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .detail-drawer-content { padding: 0 14px 8px; }
+  .section-tabs { display: flex; gap: 5px; margin-bottom: 14px; padding: 4px; border: 1px solid var(--border); border-radius: 9px; background: #edf2f5; }
+  .section-tab { display: flex; align-items: center; gap: 7px; padding: 8px 12px; border: 0; border-radius: 6px; background: transparent; color: #617185; font-size: 10px; font-weight: 700; cursor: pointer; }
+  .section-tab.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(27,49,66,.1); }
+  .inventory-controls { display: flex; align-items: center; gap: 8px; }
+  .inventory-controls input { width: 220px; }
+  .inventory-controls select { width: 145px; }
+  .settings-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .settings-link { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 15px; border: 1px solid var(--border); border-radius: 9px; background: #fff; text-align: left; cursor: pointer; }
+  .settings-link:hover { border-color: #9dcab4; background: #f7fbf8; }
+  .settings-link strong { color: #263545; font-size: 12px; }
+  .settings-link span { color: var(--muted); font-size: 10px; }
+  .search-results { position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 50; overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: #fff; box-shadow: 0 12px 30px rgba(20,40,58,.15); }
+  .search-result { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 11px; border: 0; border-bottom: 1px solid #eef2f5; background: #fff; text-align: left; cursor: pointer; }
+  .search-result:hover { background: #f4f9f6; }
+  .search-result strong { overflow: hidden; color: #273546; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+  .search-result span { flex: 0 0 auto; color: #7a8998; font-size: 9px; }
+  .search-empty { padding: 12px; color: var(--muted); font-size: 10px; }
+  .pill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+  .pill-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #f4cccc; }
+  .pill-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #f1dfb8; }
+  .pill-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #c8e9d4; }
+  .pill-info { background: var(--info-bg); color: var(--info); border: 1px solid #cce0f5; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 17px; }
+  .kpi { position: relative; overflow: hidden; min-width: 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 15px; box-shadow: var(--shadow); transition: transform .16s ease, box-shadow .16s ease; }
+  .kpi:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(32,54,44,.09); }
+  .kpi .label { font-size: 10px; color: var(--muted); font-weight: 700; }
+  .kpi .val { margin: 4px 0 1px; font-size: 23px; line-height: 1.25; font-weight: 700; color: var(--text); }
+  .kpi .note { color: var(--muted); font-size: 10px; }
+  .card { min-width: 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 15px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  .card h2 { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 14px; line-height: 1.35; font-weight: 700; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11px; }
+  th { text-align: left; padding: 9px 10px; background: #f4f7f9; border-bottom: 1px solid var(--border); color: #68798a; font-weight: 700; font-size: 9px; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+  td { padding: 9px 10px; border-bottom: 1px solid #edf1f4; vertical-align: middle; }
+  tbody tr:last-child td { border-bottom-color: transparent; }
+  tbody tr:hover td { background: #f7fafb; }
+  code { color: #286d5c; background: #edf6f1; padding: 2px 5px; border-radius: 4px; font: 500 10px "IBM Plex Mono", Consolas, monospace; white-space: nowrap; }
+  .btn { padding: 8px 12px; border-radius: 7px; border: 1px solid transparent; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .16s ease, border-color .16s ease, transform .16s ease; }
+  .btn:hover { transform: translateY(-1px); }
   .btn-primary { background: var(--primary); color: #fff; }
   .btn-primary:hover { background: var(--primary-dark); }
-  .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
-  .btn-outline:hover { background: #f8fafc; }
+  .btn-outline { background: #fff; color: var(--text); border-color: #d6e0e6; }
+  .btn-outline:hover { background: #f2f8f5; border-color: #a9cdbd; }
   .btn-danger { background: var(--danger); color: #fff; }
-  .btn-sm { padding: 5px 9px; font-size: 11px; }
-  input, textarea, select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: #fff; }
-  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
-  .hidden { display: none; }
-  .toast { position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff; padding: 12px 18px; border-radius: 8px; font-size: 13px; font-weight: 500; box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 99; }
+  .btn-sm { padding: 6px 9px; font-size: 10px; }
+  input, textarea, select { width: 100%; min-height: 36px; padding: 8px 10px; border: 1px solid #d6e0e6; border-radius: 6px; font-size: 12px; color: var(--text); background: #fff; }
+  textarea { min-height: auto; resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: 3px solid rgba(19,116,94,.13); border-color: var(--primary); }
+  label { display: inline-block; margin-bottom: 5px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .requester-row { grid-template-columns: minmax(220px, 460px); }
+  .hidden { display: none !important; }
   .scroll { overflow-x: auto; }
-  .alert-bar { background: var(--danger-bg); border: 1px solid #fecaca; color: #991b1b; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; }
+  .alert-bar { background: #fff3f1; border: 1px solid #f3d7d2; border-left: 4px solid #e0635e; color: #784b48; padding: 12px 15px; border-radius: 8px; margin-bottom: 14px; font-size: 11px; }
+  .alert-bar strong { color: #9d4645; }
+  .toast { position: fixed; bottom: 18px; right: 20px; max-width: min(440px, calc(100vw - 32px)); background: #123b35; color: #fff; padding: 12px 16px; border: 1px solid #2d5a4a; border-radius: 7px; font-size: 12px; font-weight: 600; box-shadow: 0 12px 32px rgba(0,0,0,.2); z-index: 99; }
+  .sidebar-backdrop { display: none; }
+  @media (max-width: 1080px) {
+    .sidebar { width: 210px; }
+    .workspace { margin-left: 210px; }
+    .topbar { padding-right: 16px; padding-left: 18px; }
+    main { padding-right: 18px; padding-left: 18px; }
+    .topbar-actions { gap: 7px; }
+    .global-search { width: min(280px, 28vw); }
+    .dashboard-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .dashboard-column:last-child { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 760px) {
+    .sidebar { width: 250px; transform: translateX(-102%); transition: transform .22s ease; }
+    .sidebar.open { transform: translateX(0); }
+    .workspace { margin-left: 0; }
+    .sidebar-backdrop.open { display: block; position: fixed; inset: 0; z-index: 25; background: rgba(12,28,34,.38); }
+    .topbar { min-height: 56px; padding: 8px 12px; gap: 8px; }
+    .menu-toggle { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--text); cursor: pointer; }
+    .breadcrumb { margin-right: auto; }
+    .breadcrumb > span:first-child, .breadcrumb > span:nth-child(2) { display: none; }
+    .global-search { width: min(210px, 43vw); }
+    .global-search input { padding-left: 30px; }
+    .topbar select { max-width: 120px; }
+    .topbar .reset-button { display: none; }
+    main { padding: 16px 12px 28px; }
+    .card { padding: 13px; }
+    .card h2 { align-items: flex-start; flex-wrap: wrap; }
+    .form-row { grid-template-columns: 1fr; gap: 10px; }
+    .page-heading { align-items: flex-start; flex-direction: column; }
+    .page-heading h1 { font-size: 20px; }
+    .heading-actions { width: 100%; justify-content: space-between; }
+    .attention-banner { align-items: flex-start; padding: 11px; }
+    .attention-banner .btn { display: none; }
+    .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+    .dashboard-column:last-child { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+    .quick-action-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .quick-action:last-child { grid-column: 1 / -1; }
+    .inventory-controls { width: 100%; }
+    .inventory-controls input { width: 100%; min-width: 0; }
+    .inventory-controls select { width: 140px; flex: 0 0 140px; }
+    .settings-links { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) {
+    .topbar { gap: 6px; }
+    .topbar > .menu-toggle { flex: 0 0 34px; }
+    .breadcrumb { flex: 0 1 62px; min-width: 40px; overflow: hidden; }
+    .topbar-actions { flex: 1 1 auto; min-width: 0; justify-content: flex-end; gap: 5px; }
+    .global-search { flex: 1 1 90px; width: auto; min-width: 70px; max-width: 112px; }
+    .global-search input { font-size: 10px; }
+    .topbar-actions > button[aria-label="Review alerts"], .topbar .btn-primary { display: none; }
+    .topbar select { width: 82px; max-width: 82px; flex: 0 0 82px; padding: 5px 3px; font-size: 9px; }
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .kpi { padding: 12px 10px; }
+    .kpi .val { font-size: 20px; }
+  }
 </style>
 </head>
 <body>
 
-<header>
-  <div>
-    <h1>NuSynthTech — Lab Inventory & Purchase Command Center</h1>
-    <div class="sub">Reference Date: <strong>01-Dec-2026</strong> &nbsp;|&nbsp; Business-First Decision System (Levels 1–4)</div>
-  </div>
-  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-    <select id="role-select" onchange="onRoleChange()" style="width:auto;padding:5px 10px;font-size:12px;background:#1e293b;color:#fff;border-color:#334155;">
-      <option value="Approver">Role: Approver (All Access)</option>
-      <option value="Stores - Manju">Role: Stores (Issue & GRN)</option>
-      <option value="Purchasing">Role: Purchasing (POs & Quotes)</option>
-      <option value="Scientist">Role: Scientist (Requests)</option>
-    </select>
-    <span class="pill pill-ok">Groq AI Ready</span>
-    <button class="btn btn-outline btn-sm" onclick="resetDemo()">Reset Demo State</button>
-  </div>
-</header>
-
-<nav>
-  <button id="nav-action" class="active" onclick="showTab('action', this)">1. Executive Action Center</button>
-  <button id="nav-intake" onclick="showTab('intake', this)">2. WhatsApp Intake (Groq AI)</button>
-  <button id="nav-pos" onclick="showTab('pos', this)">3. POs & Approvals</button>
-  <button id="nav-inventory" onclick="showTab('inventory', this)">4. Live Inventory & Audit</button>
-  <button id="nav-quotes" onclick="showTab('quotes', this)">5. Vendor Quotes & Simulator</button>
-</nav>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">NI</div>
+      <div><div class="brand-name">NuSynth Intelligence</div><div class="brand-sub">R&D Operations OS</div></div>
+    </div>
+    <nav class="side-nav" aria-label="Main navigation">
+      <details class="nav-group" open>
+        <summary>Workspace</summary>
+        <button id="nav-action" class="side-link active" data-title="Overview" onclick="showTab('action', this)"><span class="nav-icon">⌂</span>Overview</button>
+      </details>
+      <details class="nav-group" open>
+        <summary>Operations</summary>
+        <button id="nav-intake" class="side-link" data-title="Lab Requests" onclick="showTab('intake', this)"><span class="nav-icon">⚗</span>Lab Requests<span class="nav-badge hidden" id="request-count">0</span></button>
+        <button id="nav-super-intelligence" class="side-link" data-title="Super Intelligence" onclick="openSuperIntelligence()"><span class="nav-icon">✧</span>Super Intelligence</button>
+        <button id="nav-projects" class="side-link" data-title="Projects" onclick="showTab('projects', this)"><span class="nav-icon">◇</span>Projects</button>
+        <button id="nav-inventory" class="side-link" data-title="Inventory" onclick="showTab('inventory', this)"><span class="nav-icon">▣</span>Inventory<span class="nav-badge hidden" id="inventory-count">0</span></button>
+        <button id="nav-pos" class="side-link" data-title="Procurement" onclick="showTab('pos', this)"><span class="nav-icon">▱</span>Procurement<span class="nav-badge hidden" id="procurement-count">0</span></button>
+      </details>
+      <details class="nav-group" open>
+        <summary>Governance</summary>
+        <button id="nav-data-audit" class="side-link" data-title="Data & Audit" onclick="showTab('data-audit', this)"><span class="nav-icon">▤</span>Data & Audit<span class="nav-badge alert hidden" id="exception-count">0</span></button>
+      </details>
+      <details class="nav-group" open>
+        <summary>System</summary>
+        <button id="nav-settings" class="side-link" data-title="Settings & Masters" onclick="showTab('settings', this)"><span class="nav-icon">⚙</span>Settings & Masters</button>
+      </details>
+    </nav>
+    <div class="sidebar-foot"><strong>GROQ AI CONNECTED</strong>Inventory and procurement workspace</div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="toggleSidebar()"></div>
+  <div class="workspace">
+    <header class="topbar">
+      <button class="menu-toggle" aria-label="Open navigation" onclick="toggleSidebar()">☰</button>
+      <div class="breadcrumb"><span>Workspace</span><span>/</span><strong id="breadcrumb-title">Overview</strong></div>
+      <div class="topbar-actions">
+        <label class="global-search"><span class="search-mark" aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Search materials, projects, POs, vendors..." oninput="renderGlobalSearch()" onkeydown="if(event.key==='Enter') globalSearch()" aria-label="Search workspace" /><span id="global-search-results" class="search-results hidden" role="listbox"></span></label>
+        <button class="btn btn-outline btn-sm alert-button" title="Review alerts" aria-label="Review alerts" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><span aria-hidden="true">!</span></button>
+        <select id="role-select" onchange="onRoleChange()" aria-label="Current role">
+          <option value="Approver">Approver</option>
+          <option value="Stores - Manju">Stores</option>
+          <option value="Purchasing">Purchasing</option>
+          <option value="Scientist">Scientist</option>
+        </select>
+        <button class="btn btn-outline btn-sm reset-button" onclick="resetDemo()">Reset</button>
+      </div>
+    </header>
 
 <main>
   <!-- TAB 1: ACTION CENTER -->
   <section id="tab-action">
-    <div class="alert-bar">
-      <strong>Safety & Supply Alerts (01-Dec-2026):</strong> 4 expired opening lots quarantined (<code>SOL-006</code> THF peroxide former, <code>REA-008</code> NaBH4, <code>REA-013</code> Pd/C 10%, <code>REA-020</code> Hydrazine — <strong>₹75,592</strong>). <code>PO-26-067</code> (Acetone) is <strong>14 days overdue</strong>. <code>V08 Vedant</code> actual lead time is <strong>18.5 days</strong> (Pd/C needed 03-Dec will miss deadline).
+    <div class="page-heading">
+      <div><p class="eyebrow">Workspace / Overview</p><h1>Good afternoon, Gopi</h1><p>Here’s your R&D operations snapshot for Dec 1, 2026.</p></div>
+      <div class="heading-actions"><span class="date-chip">▣&nbsp; Dec 1, 2026</span><button class="btn btn-primary" onclick="openSuperIntelligence()">＋ Create request</button></div>
     </div>
+    <div class="attention-banner">
+      <div class="attention-icon">✧</div>
+      <div class="attention-copy"><strong>Stay ahead on inventory & procurement</strong><span id="attention-summary">Loading current operational risks...</span></div>
+      <button class="btn btn-outline" onclick="showTab('inventory', document.getElementById('nav-inventory'))">Review now&nbsp; →</button>
+    </div>
+    <details class="supply-details"><summary>View safety & supply notice</summary><div class="alert-bar"><strong>Safety & Supply Alerts (01-Dec-2026):</strong> 4 expired opening lots quarantined (<code>SOL-006</code> THF peroxide former, <code>REA-008</code> NaBH4, <code>REA-013</code> Pd/C 10%, <code>REA-020</code> Hydrazine — <strong>₹75,592</strong>). <code>PO-26-067</code> (Acetone) is <strong>14 days overdue</strong>. <code>V08 Vedant</code> actual lead time is <strong>18.5 days</strong> (Pd/C needed 03-Dec will miss deadline).</div></details>
     <div class="kpi-grid" id="kpi-grid"></div>
+    <div class="dashboard-grid">
+      <div class="dashboard-column">
+        <section class="card critical-card">
+          <div class="critical-head"><span class="action-icon">⚑</span><div><h2>Critical actions <span class="action-count" id="critical-count">0 items</span></h2><p>High-impact items that need your attention.</p></div></div>
+          <div class="action-list" id="critical-actions"></div>
+          <button class="btn btn-primary action-cta" onclick="showTab('pos', document.getElementById('nav-pos'))">Take action&nbsp; ( <span id="critical-count-button">0</span> ) &nbsp;→</button>
+        </section>
+    </div>
+      <div class="dashboard-column">
+        <section class="card chart-card">
+          <h2><span>Procurement exposure</span><select id="exposure-group" class="chart-select" onchange="renderExposureChart()" aria-label="Group exposure chart"><option value="vendor">By vendor</option><option value="item">By material</option></select></h2>
+          <div class="exposure-total" id="exposure-total"></div><div class="exposure-bars" id="exposure-chart"></div>
+          <p class="chart-note">Draft purchase orders · ex-GST · Select a bar to review matching POs</p>
+        </section>
+        <section class="card readiness-card">
+          <div class="readiness-summary"><div><h2>Project readiness</h2><p>Active projects ready for next phase</p></div><strong class="readiness-value" id="readiness-value">0%</strong></div>
+          <div class="readiness-track"><div class="readiness-fill" id="readiness-fill" style="width:0%"></div></div>
+          <div class="readiness-foot"><span id="readiness-note">0 of 0 projects ready</span><button class="text-link" onclick="showTab('projects', document.getElementById('nav-projects'))">View projects&nbsp; →</button></div>
+        </section>
+      </div>
+      <div class="dashboard-column">
+        <section class="card health-card">
+          <h2>Inventory health <span title="Based on current usable stock and reorder levels">ⓘ</span></h2>
+          <div class="health-content"><div class="health-ring" id="health-ring"><div class="health-ring-copy"><strong id="health-percent">0%</strong><span>stock health</span></div></div><div class="health-legend" id="health-legend"></div></div>
+        </section>
+        <section class="card activity-card">
+          <h2>Recent activity <button class="text-link" onclick="openInventoryView('transactions')">View all</button></h2>
+          <div class="activity-list" id="activity-list"></div>
+        </section>
+      </div>
+    </div>
+    <section class="quick-actions"><h2>Quick actions</h2><div class="quick-action-list">
+      <button class="quick-action" onclick="openSuperIntelligence()"><span>⚗</span>Create lab request</button>
+      <button class="quick-action" onclick="showTab('pos', document.getElementById('nav-pos'))"><span>▱</span>Review purchase orders</button>
+      <button class="quick-action" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><span>＋</span>Inventory & audit</button>
+      <button class="quick-action" onclick="openProcurementQuotes()"><span>↗</span>Compare quotes</button>
+      <button class="quick-action" onclick="openSuperIntelligence()"><span>✧</span>AI-assisted entry</button>
+    </div></section>
+    <details class="detail-drawer"><summary>Detailed procurement queue and overdue orders</summary><div class="detail-drawer-content">
+      <div class="card"><h2>Immediate Procurement Queue (Draft POs Ready for 1-Click Approval)</h2><div class="scroll"><table id="action-po-table"></table></div></div>
+      <div class="card"><h2>Overdue Open POs (Escalate or Receive GRN)</h2><div class="scroll"><table id="action-open-table"></table></div></div>
+    </div></details>
+  </section>
+
+  <section id="tab-projects" class="hidden">
     <div class="card">
-      <h2>Project Readiness Snapshot (RD-101 to RD-104) <span style="font-size:12px;font-weight:400;color:var(--muted)">Material coverage by R&D project</span></h2>
+      <h2>Project Readiness <span style="font-size:12px;font-weight:400;color:var(--muted)">Material coverage by R&D project</span><input id="project-search" placeholder="Filter projects..." style="width:170px" oninput="renderProjectReadiness()" /></h2>
       <div class="scroll"><table id="project-readiness-table"></table></div>
-    </div>
-    <div class="card">
-      <h2>Immediate Procurement Queue (Draft POs Ready for 1-Click Approval)</h2>
-      <div class="scroll"><table id="action-po-table"></table></div>
-    </div>
-    <div class="card">
-      <h2>Overdue Open POs (Escalate or Receive GRN)</h2>
-      <div class="scroll"><table id="action-open-table"></table></div>
     </div>
   </section>
 
-  <!-- TAB 2: WHATSAPP INTAKE (GROQ AI) -->
-  <section id="tab-intake" class="hidden">
+  <section id="tab-super-intelligence" class="hidden">
     <div class="card">
-      <h2>Paste WhatsApp Lab Request → Groq AI Parse → Live Stock Check → Issue or Draft PO</h2>
-      <div class="form-row">
+      <h2>Super Intelligence · Lab Request Intake</h2>
+      <div class="form-row requester-row">
         <div>
           <label style="font-size:12px;font-weight:600;color:var(--muted);">Requester Name</label>
           <input id="wa-requester" value="Anitha" />
-        </div>
-        <div>
-          <label style="font-size:12px;font-weight:600;color:var(--muted);">Groq API Key (optional — uses deterministic fallback if blank)</label>
-          <input id="wa-groq-key" type="password" placeholder="gsk_... (live llama-3.3-70b-versatile, temp=0)" />
         </div>
       </div>
       <div style="margin-bottom:10px;">
@@ -118,69 +397,108 @@
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
         <button class="btn btn-primary" onclick="parseWhatsApp()">Parse & Check Stock</button>
-        <button class="btn btn-outline btn-sm" onclick="setSample('Rohit','Need 2 tins acetone urgent')">Sample: 2 Tins Acetone (Ambiguous + No Project)</button>
-        <button class="btn btn-outline btn-sm" onclick="setSample('Anitha','Pd/C 10% - 50 g needed for hydrogenation RD-101 on 3rd Dec')">Sample: Expired Pd/C</button>
-        <button class="btn btn-outline btn-sm" onclick="setSample('Farhan','Ek 25 kg bag silica gel chahiye RD-102 ke liye, Monday tak')">Sample: Hinglish Silica</button>
-        <button class="btn btn-outline btn-sm" onclick="setSample('Rohit','Thionyl chloride 1 L, RD-103, by 2 Dec')">Sample: In-Stock Issue</button>
       </div>
       <div id="wa-result"></div>
     </div>
+  </section>
 
+  <!-- LAB REQUEST HISTORY -->
+  <section id="tab-intake" class="hidden">
     <div class="card">
-      <h2>All 15 Historical Lab Requests (Parsed & Stock-Checked)</h2>
+      <h2>All Historical Lab Requests (Parsed & Stock-Checked) <select id="request-search" onchange="renderRequests()" aria-label="Filter lab requests" style="width:190px"><option value="all">All requests</option><option value="ACTIVE">Active</option><option value="NEEDS_CLARIFICATION">Needs clarification</option><option value="DUPLICATE">Duplicates</option><option value="CANCELLED">Cancelled</option><option value="off-catalog">Off-catalog</option><option value="needs-review">Needs review</option></select></h2>
       <div class="scroll"><table id="all-requests-table"></table></div>
     </div>
   </section>
 
   <!-- TAB 3: POs & APPROVALS -->
   <section id="tab-pos" class="hidden">
-    <div class="card">
-      <h2>Draft Purchase Orders (Pending Approval)</h2>
-      <div class="scroll"><table id="draft-po-table"></table></div>
+    <div class="section-tabs" role="tablist" aria-label="Procurement views">
+      <button id="proc-tab-orders" class="section-tab active" role="tab" aria-selected="true" onclick="showProcurementView('orders')">Orders & receipts <span class="nav-badge hidden" id="procurement-tab-count">0</span></button>
+      <button id="proc-tab-vendors" class="section-tab" role="tab" aria-selected="false" onclick="showProcurementView('vendors')">Vendor intelligence & quotes</button>
     </div>
-    <div class="card">
-      <h2>Open / Approved Purchase Orders (Click "Receive GRN" when material arrives)</h2>
-      <div class="scroll"><table id="open-po-table"></table></div>
-    </div>
-  </section>
-
-  <!-- TAB 4: LIVE INVENTORY & AUDIT -->
-  <section id="tab-inventory" class="hidden">
-    <div class="card">
-      <h2>Live Transaction Log (Issues & GRNs from this App)</h2>
-      <div class="scroll"><table id="live-txns-table"></table></div>
-    </div>
-    <div class="card">
-      <h2>
-        <span>Master Stock Position (55 Catalog Items)</span>
-        <input id="inv-search" placeholder="Search item code or name..." style="width:240px;" oninput="renderInventory()" />
-      </h2>
-      <div class="scroll"><table id="inv-table"></table></div>
-    </div>
-  </section>
-
-  <!-- TAB 5: VENDOR QUOTES -->
-  <section id="tab-quotes" class="hidden">
-    <div class="card">
-      <h2>Interactive Quote Cost Simulator ("What-If" Order Outlay)</h2>
-      <div class="form-row" style="grid-template-columns: 2fr 1fr; max-width: 680px;">
-        <div>
-          <label style="font-size:12px;font-weight:600;color:var(--muted);">Select Quoted Material</label>
-          <select id="sim-item" onchange="renderQuoteSim()"></select>
-        </div>
-        <div>
-          <label style="font-size:12px;font-weight:600;color:var(--muted);">Required Quantity (Stock Unit)</label>
-          <input id="sim-qty" type="number" min="1" value="50" oninput="renderQuoteSim()" />
-        </div>
+    <div id="procurement-orders-view">
+      <div class="card">
+        <h2>Draft Purchase Orders (Pending Approval) <input id="po-search" placeholder="Filter POs..." style="width:190px" oninput="renderPOs()" /></h2>
+        <div class="scroll"><table id="draft-po-table"></table></div>
       </div>
-      <div class="scroll"><table id="sim-table"></table></div>
+      <div class="card">
+        <h2>Open / Approved Purchase Orders (Click "Receive GRN" when material arrives)</h2>
+        <div class="scroll"><table id="open-po-table"></table></div>
+      </div>
     </div>
+    <div id="procurement-vendors-view" class="hidden">
+      <div class="card">
+        <h2>Interactive Quote Cost Simulator ("What-If" Order Outlay)</h2>
+        <div class="form-row" style="grid-template-columns: 2fr 1fr; max-width: 680px;">
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--muted);">Select Quoted Material</label>
+            <select id="sim-item" onchange="renderQuoteSim()"></select>
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--muted);">Required Quantity (Stock Unit)</label>
+            <input id="sim-qty" type="number" min="1" value="50" oninput="renderQuoteSim()" />
+          </div>
+        </div>
+        <div class="scroll"><table id="sim-table"></table></div>
+      </div>
+      <div class="card">
+        <h2>Normalized Vendor Quotes Comparison (Rs / Stock Unit, Ex-GST & Landed Cost) <input id="quote-search" placeholder="Filter quotes..." style="width:170px" oninput="renderQuotes()" /></h2>
+        <div class="scroll"><table id="quotes-table"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-inventory" class="hidden">
+    <div class="section-tabs" role="tablist" aria-label="Inventory views">
+      <button id="inv-tab-stock" class="section-tab active" role="tab" aria-selected="true" onclick="showInventoryView('stock')">Master Stock</button>
+      <button id="inv-tab-transactions" class="section-tab" role="tab" aria-selected="false" onclick="showInventoryView('transactions')">Transaction Log</button>
+    </div>
+    <div id="inventory-stock-view">
+      <div class="card">
+        <h2>
+          <span>Master Stock Position (55 Catalog Items)</span>
+          <span class="inventory-controls"><input id="inv-search" placeholder="Search item code or name..." oninput="renderInventory()" /><select id="inv-filter" onchange="renderInventory()" aria-label="Filter stock"><option value="all">All stock</option><option value="attention">Needs attention</option><option value="expired">Expired</option><option value="held">Held / QC</option><option value="low">Below reorder</option></select></span>
+        </h2>
+        <div class="scroll"><table id="inv-table"></table></div>
+      </div>
+    </div>
+    <div id="inventory-transactions-view" class="hidden">
+      <div class="card">
+        <h2>Transaction Log (Issues & GRNs from this App)</h2>
+        <div class="scroll"><table id="live-txns-table"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-data-audit" class="hidden">
+    <div class="section-tabs" role="tablist" aria-label="Data and audit views">
+      <button id="data-tab-exceptions" class="section-tab active" role="tab" aria-selected="true" onclick="showDataAuditView('exceptions')">Data exceptions <span class="nav-badge alert hidden" id="exceptions-tab-count">0</span></button>
+      <button id="data-tab-history" class="section-tab" role="tab" aria-selected="false" onclick="showDataAuditView('history')">Audit history</button>
+    </div>
+    <div class="card" id="data-exceptions-view">
+      <h2>Requests requiring data review</h2>
+      <div class="scroll"><table id="data-exceptions-table"></table></div>
+    </div>
+    <div class="card hidden" id="data-audit-history-view">
+      <h2>Application transaction history</h2>
+      <div class="scroll"><table id="audit-history-table"></table></div>
+    </div>
+  </section>
+
+  <section id="tab-settings" class="hidden">
     <div class="card">
-      <h2>Normalized Vendor Quotes Comparison (Rs / Stock Unit, Ex-GST & Landed Cost)</h2>
-      <div class="scroll"><table id="quotes-table"></table></div>
+      <h2>Settings & Masters</h2>
+      <p style="color:var(--muted);font-size:11px;margin:0 0 14px;">Browse the master records used by the current workspace. Role selection remains available in the top bar.</p>
+      <div class="settings-links">
+        <button class="settings-link" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><strong>Inventory catalog</strong><span id="settings-item-count">55 catalog items · Open stock position</span></button>
+        <button class="settings-link" onclick="showTab('pos', document.getElementById('nav-pos')); showProcurementView('vendors')"><strong>Vendor master & quotes</strong><span id="settings-vendor-count">Supplier quote records</span></button>
+        <button class="settings-link" onclick="document.getElementById('role-select').focus()"><strong>Access role</strong><span>Change the current demo role from the top bar</span></button>
+      </div>
     </div>
   </section>
 </main>
+  </div>
+</div>
 
 <div id="toast" class="toast hidden"></div>
 
@@ -195,10 +513,83 @@ function toast(msg) {
 }
 
 function showTab(name, btn) {
+  const section = document.getElementById('tab-' + name);
+  if (!section) return;
   document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
-  document.getElementById('tab-' + name).classList.remove('hidden');
-  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
+  section.classList.remove('hidden');
+  document.querySelectorAll('.side-link').forEach(b => b.classList.remove('active'));
+  if (btn) {
+    btn.classList.add('active');
+    document.getElementById('breadcrumb-title').textContent = btn.dataset.title || btn.textContent.trim();
+  }
+  if (name === 'pos') showProcurementView('orders');
+  if (name === 'inventory') showInventoryView('stock');
+  if (name === 'data-audit') showDataAuditView('exceptions');
+  closeSidebar();
+}
+
+function showProcurementView(view) {
+  const vendors = view === 'vendors';
+  document.getElementById('procurement-orders-view').classList.toggle('hidden', vendors);
+  document.getElementById('procurement-vendors-view').classList.toggle('hidden', !vendors);
+  document.getElementById('proc-tab-orders').classList.toggle('active', !vendors);
+  document.getElementById('proc-tab-vendors').classList.toggle('active', vendors);
+  document.getElementById('proc-tab-orders').setAttribute('aria-selected', String(!vendors));
+  document.getElementById('proc-tab-vendors').setAttribute('aria-selected', String(vendors));
+  if (vendors) document.getElementById('breadcrumb-title').textContent = 'Procurement / Vendor Intelligence';
+}
+
+function openProcurementQuotes() {
+  showTab('pos', document.getElementById('nav-pos'));
+  showProcurementView('vendors');
+}
+
+function showDataAuditView(view) {
+  const history = view === 'history';
+  document.getElementById('data-exceptions-view').classList.toggle('hidden', history);
+  document.getElementById('data-audit-history-view').classList.toggle('hidden', !history);
+  document.getElementById('data-tab-exceptions').classList.toggle('active', !history);
+  document.getElementById('data-tab-history').classList.toggle('active', history);
+  document.getElementById('data-tab-exceptions').setAttribute('aria-selected', String(!history));
+  document.getElementById('data-tab-history').setAttribute('aria-selected', String(history));
+  document.getElementById('breadcrumb-title').textContent = history ? 'Data & Audit / History' : 'Data & Audit / Exceptions';
+}
+
+function openInventoryFilter(filter) {
+  showTab('inventory', document.getElementById('nav-inventory'));
+  document.getElementById('inv-filter').value = filter;
+  renderInventory();
+}
+
+function showInventoryView(view) {
+  const transactions = view === 'transactions';
+  document.getElementById('inventory-stock-view').classList.toggle('hidden', transactions);
+  document.getElementById('inventory-transactions-view').classList.toggle('hidden', !transactions);
+  document.getElementById('inv-tab-stock').classList.toggle('active', !transactions);
+  document.getElementById('inv-tab-transactions').classList.toggle('active', transactions);
+  document.getElementById('inv-tab-stock').setAttribute('aria-selected', String(!transactions));
+  document.getElementById('inv-tab-transactions').setAttribute('aria-selected', String(transactions));
+  if (transactions) document.getElementById('breadcrumb-title').textContent = 'Inventory / Transaction Log';
+}
+
+function openInventoryView(view) {
+  showTab('inventory', document.getElementById('nav-inventory'));
+  showInventoryView(view);
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebar-backdrop').classList.toggle('open');
+}
+
+function closeSidebar() {
+  document.getElementById('sidebar')?.classList.remove('open');
+  document.getElementById('sidebar-backdrop')?.classList.remove('open');
+}
+
+function openSuperIntelligence() {
+  showTab('super-intelligence', document.getElementById('nav-super-intelligence'));
+  document.getElementById('wa-msg').focus();
 }
 
 function setSample(req, msg) {
@@ -215,39 +606,236 @@ async function loadState() {
 function onRoleChange() {
   const role = document.getElementById('role-select').value;
   toast(`Switched view to: ${role}`);
-  if (role.startsWith('Stores')) showTab('intake', document.getElementById('nav-intake'));
+  if (role.startsWith('Stores')) openSuperIntelligence();
   else if (role === 'Purchasing') showTab('pos', document.getElementById('nav-pos'));
-  else if (role === 'Scientist') showTab('intake', document.getElementById('nav-intake'));
+  else if (role === 'Scientist') openSuperIntelligence();
   else showTab('action', document.getElementById('nav-action'));
+}
+
+function escapeHTML(value) {
+  const entities = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+  return String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
+}
+
+function renderGlobalSearch() {
+  if (!STATE) return;
+  const input = document.getElementById('global-search');
+  const panel = document.getElementById('global-search-results');
+  const query = input.value.trim().toLowerCase();
+  if (query.length < 2) { panel.classList.add('hidden'); panel.innerHTML = ''; return; }
+  const results = [];
+  const addMatches = (items, kind, category, labelOf, searchOf) => {
+    items.filter(item => `${searchOf(item)} ${labelOf(item)}`.toLowerCase().includes(query)).slice(0, 3).forEach(item => {
+      results.push({kind, category, label:labelOf(item), query:searchOf(item)});
+    });
+  };
+  addMatches(STATE.inventory, 'inventory', 'Inventory', item => `${item['Item Code']} · ${item['Item Name']}`, item => item['Item Code']);
+  addMatches([...STATE.draft_pos, ...STATE.open_pos], 'po', 'Purchase order', po => `${po.po_id} · ${po.vendor_name} · ${po.item_name}`, po => po.po_id);
+  addMatches(STATE.requests, 'request', 'Lab request', request => `${request.item_code} · ${request.item_name} (${request.project || 'No project'})`, request => request.msg_id);
+  addMatches(STATE.quotes, 'quote', 'Vendor quote', quote => `${quote.Vendor} · ${quote['Item Name']}`, quote => quote.Vendor);
+  const unique = [...new Map(results.map(item => [`${item.kind}:${item.label}`, item])).values()].slice(0, 7);
+  panel.innerHTML = unique.length ? unique.map(item => `<button class="search-result" role="option" data-kind="${item.kind}" data-query="${escapeHTML(item.query)}" onclick="selectSearchResultFromElement(this)"><strong>${escapeHTML(item.label)}</strong><span>${item.category}</span></button>`).join('') : '<div class="search-empty">No matching materials, requests, POs, or vendors.</div>';
+  panel.classList.remove('hidden');
+}
+
+function globalSearch() {
+  const panel = document.getElementById('global-search-results');
+  const firstResult = panel.querySelector('.search-result');
+  if (firstResult) return selectSearchResultFromElement(firstResult);
+  const query = document.getElementById('global-search').value.trim();
+  if (!query) return;
+  document.getElementById('inv-search').value = query;
+  showTab('inventory', document.getElementById('nav-inventory'));
+  renderInventory();
+}
+
+function selectSearchResultFromElement(element) {
+  const {kind, query} = element.dataset;
+  document.getElementById('global-search-results').classList.add('hidden');
+  document.getElementById('global-search').value = '';
+  if (kind === 'inventory') {
+    document.getElementById('inv-search').value = query;
+    showTab('inventory', document.getElementById('nav-inventory'));
+    renderInventory();
+  } else if (kind === 'po') {
+    document.getElementById('po-search').value = query;
+    showTab('pos', document.getElementById('nav-pos'));
+    renderPOs();
+  } else if (kind === 'request') {
+    selectRequestFromGlobalSearch(query);
+  } else {
+    document.getElementById('quote-search').value = query;
+    openProcurementQuotes();
+    renderQuotes();
+  }
+}
+
+function selectRequestFromGlobalSearch(messageId) {
+  const filter = document.getElementById('request-search');
+  filter.querySelectorAll('option[data-search-result="true"]').forEach(option => option.remove());
+  const option = document.createElement('option');
+  option.value = `message:${messageId}`;
+  option.textContent = `Message #${messageId}`;
+  option.dataset.searchResult = 'true';
+  filter.appendChild(option);
+  filter.value = option.value;
+  showTab('intake', document.getElementById('nav-intake'));
+  renderRequests();
 }
 
 function renderAll() {
   renderKPIs();
+  renderCriticalActions();
+  renderExposureChart();
+  renderInventoryHealth();
+  renderProjectSummary();
+  renderRecentActivity();
   renderProjectReadiness();
   renderPOs();
   renderRequests();
   renderInventory();
   renderQuotes();
+  renderSettingsMasters();
   initQuoteSim();
 }
 
 function renderKPIs() {
   const inv = STATE.inventory;
   const expired = inv.filter(x => x.Expired_Flag === 'EXPIRED').length;
-  const belowRL = inv.filter(x => x.Effective_SOH < x.Reorder_Level).length;
-  const openOverdue = STATE.open_pos.filter(p => p.status !== 'CLOSED' && p.days_overdue > 0).length;
+  const activeShortages = STATE.requests.filter(r => r.status === 'ACTIVE' && r.can_fulfill_now === 'NO (SHORTAGE)');
+  const atRiskProjects = new Set(activeShortages.map(r => r.project).filter(Boolean)).size;
   const draftTotal = STATE.draft_pos.filter(p => p.status === 'DRAFT').reduce((s, p) => s + p.total_ex_gst, 0);
+  const eligibleValue = inv.reduce((sum, item) => sum + (Number(item.Usable_SOH) || 0) * (Number(item.Last_Price) || 0), 0);
+  const draftVendors = new Set(STATE.draft_pos.filter(p => p.status === 'DRAFT').map(p => p.vendor_code)).size;
+  const draftCount = STATE.draft_pos.filter(p => p.status === 'DRAFT').length;
+  const metrics = [
+    {label:'Projects at material risk', value:atRiskProjects, note:`${activeShortages.length} active shortage lines`, icon:'◇', tone:'red', tab:'projects', nav:'nav-projects'},
+    {label:'Proposed purchase exposure', value:`₹${Math.round(draftTotal).toLocaleString('en-IN')}`, note:`${draftCount} lines · ${draftVendors} vendors · ex-GST`, icon:'▱', tone:'blue', tab:'pos', nav:'nav-pos'},
+    {label:'Eligible inventory estimate', value:`₹${Math.round(eligibleValue).toLocaleString('en-IN')}`, note:'Usable stock at last recorded prices', icon:'▣', tone:'green', tab:'inventory', nav:'nav-inventory'},
+    {label:'Estimated expiry exposure', value:'₹75,592', note:`${expired} expired / held materials`, icon:'⌛', tone:'amber', tab:'inventory', nav:'nav-inventory'}
+  ];
+  document.getElementById('kpi-grid').innerHTML = metrics.map(metric => `
+    <button type="button" class="kpi" onclick="showTab('${metric.tab}', document.getElementById('${metric.nav}'))">
+      <div class="kpi-topline"><span class="label">${metric.label}</span><span class="metric-icon ${metric.tone}">${metric.icon}</span></div>
+      <div class="val">${metric.value}</div><div class="note">${metric.note}</div>
+    </button>`).join('');
+}
 
-  document.getElementById('kpi-grid').innerHTML = `
-    <div class="kpi" style="cursor:pointer" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><div class="label">Expired Lots Quarantined</div><div class="val" style="color:var(--danger)">${expired}</div><div class="note">₹75,592 at risk · Click to view</div></div>
-    <div class="kpi" style="cursor:pointer" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><div class="label">Items Below Reorder Level</div><div class="val" style="color:var(--warn)">${belowRL}</div><div class="note">Net of Open POs · Click to view</div></div>
-    <div class="kpi" style="cursor:pointer" onclick="showTab('pos', document.getElementById('nav-pos'))"><div class="label">Overdue Open POs</div><div class="val" style="color:var(--danger)">${openOverdue}</div><div class="note">Max 14d late · Click to receive</div></div>
-    <div class="kpi" style="cursor:pointer" onclick="showTab('pos', document.getElementById('nav-pos'))"><div class="label">Pending Draft PO Spend</div><div class="val" style="color:var(--primary)">₹${draftTotal.toLocaleString('en-IN')}</div><div class="note">Ex-GST · Click to approve</div></div>
-  `;
+function renderCriticalActions() {
+  const inventory = STATE.inventory;
+  const expired = inventory.filter(item => item.Expired_Flag === 'EXPIRED');
+  const overdue = STATE.open_pos.filter(po => po.status !== 'CLOSED' && po.days_overdue > 0);
+  const reviewRequests = STATE.requests.filter(request => request.status === 'ACTIVE' && request.human_check);
+  const lowStock = inventory.filter(item => item.Expired_Flag !== 'EXPIRED' && item.Effective_SOH < item.Reorder_Level);
+  const overdueValue = overdue.reduce((sum, po) => sum + (Number(po.pending_qty) || 0) * (Number(po.rate_ex_gst) || 0), 0);
+  const actions = [
+    {count:expired.length, icon:'⚠', title:`Review ${expired.length} held / expired materials`, detail:'₹75,592 exposure · check safety exceptions', tab:'inventory', nav:'nav-inventory', tone:''},
+    {count:overdue.length, icon:'▱', title:`Clear ${overdue.length} overdue POs`, detail:`₹${Math.round(overdueValue).toLocaleString('en-IN')} outstanding · supplier delay risk`, tab:'pos', nav:'nav-pos', tone:''},
+    {count:reviewRequests.length, icon:'▤', title:`Review ${reviewRequests.length} lab requests`, detail:'Human checks and incomplete demand details', tab:'intake', nav:'nav-intake', tone:'amber'},
+    {count:lowStock.length, icon:'⌖', title:`Replenish ${lowStock.length} low-stock items`, detail:'Usable stock is below reorder level', tab:'inventory', nav:'nav-inventory', tone:'amber'}
+  ].filter(action => action.count > 0);
+  document.getElementById('critical-count').textContent = `${actions.length} items`;
+  document.getElementById('critical-count-button').textContent = actions.length;
+  document.getElementById('attention-summary').textContent = `${actions.length} items need immediate attention to avoid project delays.`;
+  setActionBadge('request-count', STATE.requests.filter(request => request.status === 'ACTIVE').length);
+  setActionBadge('exception-count', reviewRequests.length);
+  setActionBadge('exceptions-tab-count', reviewRequests.length);
+  const heldOrExpired = inventory.filter(item => item.Expired_Flag === 'EXPIRED' || Number(item.Book_SOH) > Number(item.Usable_SOH)).length;
+  const overdueCount = overdue.length;
+  setActionBadge('inventory-count', heldOrExpired);
+  setActionBadge('procurement-count', overdueCount);
+  setActionBadge('procurement-tab-count', overdueCount);
+  document.getElementById('critical-actions').innerHTML = actions.length ? actions.map(action => `
+    <button class="action-row" onclick="${action.tab === 'inventory' ? `openInventoryFilter('${action.title.includes('expired') ? 'expired' : 'attention'}')` : `showTab('${action.tab}', document.getElementById('${action.nav}'))`}">
+      <span class="action-icon ${action.tone}">${action.icon}</span><span class="action-copy"><strong>${action.title}</strong><span>${action.detail}</span></span><span class="action-chevron">›</span>
+    </button>`).join('') : '<div class="search-empty">No urgent actions. Current operations are on track.</div>';
+}
+
+function setActionBadge(id, count) {
+  const badge = document.getElementById(id);
+  if (!badge) return;
+  badge.textContent = count;
+  badge.classList.toggle('hidden', !count);
+}
+
+function renderSettingsMasters() {
+  document.getElementById('settings-item-count').textContent = `${STATE.inventory.length} catalog items · Open stock position`;
+  const vendors = new Set(STATE.quotes.map(quote => quote.Vendor).filter(Boolean));
+  document.getElementById('settings-vendor-count').textContent = `${vendors.size} vendors · Browse active quote records`;
+}
+
+function renderExposureChart() {
+  if (!STATE) return;
+  const groupBy = document.getElementById('exposure-group').value;
+  const drafts = STATE.draft_pos.filter(po => po.status === 'DRAFT');
+  const grouped = new Map();
+  drafts.forEach(po => {
+    const key = groupBy === 'item' ? po.item_name : po.vendor_name;
+    grouped.set(key, (grouped.get(key) || 0) + (Number(po.total_ex_gst) || 0));
+  });
+  const rows = [...grouped.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const maximum = Math.max(...rows.map(([, value]) => value), 1);
+  const total = drafts.reduce((sum, po) => sum + (Number(po.total_ex_gst) || 0), 0);
+  document.getElementById('exposure-total').textContent = `₹${Math.round(total).toLocaleString('en-IN')} total pending · ex-GST`;
+  document.getElementById('exposure-chart').innerHTML = rows.length ? rows.map(([label, value]) => `
+    <button class="exposure-row" data-query="${escapeHTML(label)}" onclick="openExposureFromElement(this)">
+      <span class="exposure-label">${escapeHTML(label)}</span><span class="exposure-track"><span class="exposure-fill" style="display:block;width:${Math.max(4, value / maximum * 100)}%"></span></span><span class="exposure-value">₹${Math.round(value).toLocaleString('en-IN')}</span>
+    </button>`).join('') : '<div class="search-empty">No draft purchase orders.</div>';
+}
+
+function openExposureFromElement(element) {
+  document.getElementById('po-search').value = element.dataset.query;
+  showTab('pos', document.getElementById('nav-pos'));
+  renderPOs();
+}
+
+function renderInventoryHealth() {
+  const inventory = STATE.inventory;
+  const total = inventory.length || 1;
+  const expired = inventory.filter(item => item.Expired_Flag === 'EXPIRED').length;
+  const low = inventory.filter(item => item.Expired_Flag !== 'EXPIRED' && item.Effective_SOH < item.Reorder_Level).length;
+  const healthy = Math.max(0, inventory.length - expired - low);
+  const healthyPct = Math.round(healthy / total * 100);
+  const lowPct = Math.round(low / total * 100);
+  const expiredPct = Math.max(0, 100 - healthyPct - lowPct);
+  document.getElementById('health-percent').textContent = `${healthyPct}%`;
+  document.getElementById('health-ring').style.background = `conic-gradient(#1b9b66 0 ${healthyPct}%, #f3b63f ${healthyPct}% ${healthyPct + lowPct}%, #ef6665 ${healthyPct + lowPct}% 100%)`;
+  document.getElementById('health-legend').innerHTML = [
+    {label:'Healthy', count:healthy, pct:healthyPct, color:'#1b9b66'},
+    {label:'Below reorder', count:low, pct:lowPct, color:'#f3b63f'},
+    {label:'Expired / held', count:expired, pct:expiredPct, color:'#ef6665'}
+  ].map(item => `<div class="legend-row"><span class="legend-dot" style="background:${item.color}"></span><span>${item.label} · ${item.count}</span><strong>${item.pct}%</strong></div>`).join('');
+}
+
+function renderProjectSummary() {
+  const projects = new Map();
+  STATE.requests.filter(request => request.status === 'ACTIVE' && request.project).forEach(request => {
+    if (!projects.has(request.project)) projects.set(request.project, []);
+    projects.get(request.project).push(request);
+  });
+  const ready = [...projects.values()].filter(requests => requests.every(request => request.can_fulfill_now === 'YES')).length;
+  const total = projects.size;
+  const percentage = total ? Math.round(ready / total * 100) : 0;
+  document.getElementById('readiness-value').textContent = `${percentage}%`;
+  document.getElementById('readiness-fill').style.width = `${percentage}%`;
+  document.getElementById('readiness-note').textContent = `${ready} of ${total} active projects ready`;
+}
+
+function renderRecentActivity() {
+  const transactions = STATE.live_txns.slice().reverse().slice(0, 3).map(txn => ({
+    icon:txn.type === 'GRN' ? '▣' : '✓', title:`${txn.type} · ${txn.item_code} ${txn.item_name}`, time:txn.time || 'Just now', kind:''
+  }));
+  const requests = STATE.requests.slice().reverse().slice(0, Math.max(0, 3 - transactions.length)).map(request => ({
+    icon:'⚗', title:`Lab request ${request.msg_id} · ${request.item_name}`, time:request.time || 'Historical', kind:''
+  }));
+  const activity = [...transactions, ...requests].slice(0, 3);
+  document.getElementById('activity-list').innerHTML = activity.length ? activity.map(item => `
+    <div class="activity-row"><span class="activity-icon ${item.kind}">${item.icon}</span><span class="activity-title">${escapeHTML(item.title)}</span><span class="activity-time">${escapeHTML(item.time)}</span></div>`).join('') : '<div class="search-empty">No activity recorded yet.</div>';
 }
 
 function renderProjectReadiness() {
-  const projects = ['RD-101', 'RD-102', 'RD-103', 'RD-104'];
+  const query = document.getElementById('project-search')?.value.trim().toLowerCase() || '';
+  const projects = ['RD-101', 'RD-102', 'RD-103', 'RD-104'].filter(project => project.toLowerCase().includes(query));
   const rows = projects.map(proj => {
     const reqs = STATE.requests.filter(r => r.project === proj && r.status === 'ACTIVE');
     const shortages = reqs.filter(r => r.can_fulfill_now === 'NO (SHORTAGE)');
@@ -262,7 +850,9 @@ function renderProjectReadiness() {
 }
 
 function renderPOs() {
-  const drafts = STATE.draft_pos.filter(p => p.status === 'DRAFT');
+  const query = document.getElementById('po-search')?.value.trim().toLowerCase() || '';
+  const matches = p => !query || [p.po_id, p.vendor_name, p.item_code, p.item_name].some(value => String(value || '').toLowerCase().includes(query));
+  const drafts = STATE.draft_pos.filter(p => p.status === 'DRAFT' && matches(p));
   const dHtml = `<thead><tr><th>PO Draft</th><th>Vendor</th><th>Item</th><th>Qty</th><th>Rate</th><th>Total (ex-GST)</th><th>Exp. Date</th><th>Reason</th><th>Action</th></tr></thead><tbody>` +
     (drafts.length ? drafts.map(p => `<tr>
       <td><strong>${p.po_id}</strong></td>
@@ -279,7 +869,7 @@ function renderPOs() {
   document.getElementById('draft-po-table').innerHTML = dHtml;
 
   const oHtml = `<thead><tr><th>PO No</th><th>Vendor</th><th>Item</th><th>Ordered</th><th>Pending</th><th>Expected</th><th>Status</th><th>Receive GRN (Full / Partial / QC Hold)</th></tr></thead><tbody>` +
-    STATE.open_pos.map(p => `<tr>
+    STATE.open_pos.filter(matches).map(p => `<tr>
       <td><strong>${p.po_id}</strong></td>
       <td>${p.vendor_name}</td>
       <td><code>${p.item_code}</code> ${p.item_name}</td>
@@ -298,8 +888,16 @@ function renderPOs() {
 }
 
 function renderRequests() {
+  const filter = document.getElementById('request-search')?.value || 'all';
+  const matchesFilter = request => {
+    if (filter === 'all') return true;
+    if (filter === 'off-catalog') return String(request.item_code || '').startsWith('UNCAT-') || request.item_code === 'OFF-CATALOG';
+    if (filter === 'needs-review') return Boolean(request.human_check);
+    if (filter.startsWith('message:')) return String(request.msg_id) === filter.slice(8);
+    return request.status === filter;
+  };
   const html = `<thead><tr><th>#</th><th>From</th><th>Item</th><th>Qty</th><th>Project</th><th>Status</th><th>Stock Check</th><th>Human Check Flag</th></tr></thead><tbody>` +
-    STATE.requests.map(r => `<tr>
+    STATE.requests.filter(matchesFilter).map(r => `<tr>
       <td>${r.msg_id}</td>
       <td>${r.requester}</td>
       <td><code>${r.item_code}</code> ${r.item_name}</td>
@@ -310,15 +908,36 @@ function renderRequests() {
       <td style="font-size:12px;color:var(--muted)">${r.human_check || '—'}</td>
     </tr>`).join('') + '</tbody>';
   document.getElementById('all-requests-table').innerHTML = html;
+  renderDataExceptions();
+}
+
+function renderDataExceptions() {
+  const exceptions = STATE.requests.filter(request => request.human_check || request.item_code === 'OFF-CATALOG');
+  const rows = exceptions.map(request => `<tr>
+    <td>${escapeHTML(request.msg_id)}</td><td>${escapeHTML(request.requester)}</td>
+    <td><code>${escapeHTML(request.item_code)}</code> ${escapeHTML(request.item_name)}</td>
+    <td>${escapeHTML(request.project || '—')}</td><td>${escapeHTML(request.human_check || 'Off-catalog item')}</td>
+  </tr>`).join('');
+  document.getElementById('data-exceptions-table').innerHTML = `<thead><tr><th>Request</th><th>Requester</th><th>Material</th><th>Project</th><th>Review reason</th></tr></thead><tbody>${rows || '<tr><td colspan="5" style="text-align:center;color:var(--muted)">No data exceptions require review.</td></tr>'}</tbody>`;
 }
 
 function renderInventory() {
   const q = (document.getElementById('inv-search')?.value || '').toLowerCase();
-  const rows = STATE.inventory.filter(x => x['Item Code'].toLowerCase().includes(q) || x['Item Name'].toLowerCase().includes(q));
+  const filter = document.getElementById('inv-filter')?.value || 'all';
+  const rows = STATE.inventory.filter(item => {
+    const expired = item.Expired_Flag === 'EXPIRED';
+    const held = Number(item.Book_SOH) > Number(item.Usable_SOH);
+    const low = item.Effective_SOH < item.Reorder_Level;
+    const matchesFilter = filter === 'all' || (filter === 'attention' && (expired || held || low)) || (filter === 'expired' && expired) || (filter === 'held' && held && !expired) || (filter === 'low' && low && !expired);
+    const matchesSearch = String(item['Item Code']).toLowerCase().includes(q) || String(item['Item Name']).toLowerCase().includes(q);
+    return matchesFilter && matchesSearch;
+  });
   document.getElementById('inv-table').innerHTML = `<thead><tr><th>Code</th><th>Item Name</th><th>Unit</th><th>Usable SOH</th><th>Open PO</th><th>Effective SOH</th><th>Reorder Lvl</th><th>Status</th></tr></thead><tbody>` +
     rows.map(x => {
       const low = x.Effective_SOH < x.Reorder_Level;
+      const held = Number(x.Book_SOH) > Number(x.Usable_SOH);
       const badge = x.Expired_Flag === 'EXPIRED' ? '<span class="pill pill-danger">EXPIRED</span>' :
+                    held ? '<span class="pill pill-info">QC HOLD</span>' :
                     low ? '<span class="pill pill-warn">BELOW RL</span>' : '<span class="pill pill-ok">OK</span>';
       return `<tr>
         <td><code>${x['Item Code']}</code></td>
@@ -333,7 +952,7 @@ function renderInventory() {
     }).join('') + '</tbody>';
 
   const txns = STATE.live_txns;
-  document.getElementById('live-txns-table').innerHTML = `<thead><tr><th>Txn ID</th><th>Time</th><th>Type</th><th>Item</th><th>Qty</th><th>Project / Ref</th><th>By</th></tr></thead><tbody>` +
+  const txnHtml = `<thead><tr><th>Txn ID</th><th>Time</th><th>Type</th><th>Item</th><th>Qty</th><th>Project / Ref</th><th>By</th></tr></thead><tbody>` +
     (txns.length ? txns.map(t => `<tr>
       <td><code>${t.txn_id}</code></td><td>${t.time}</td>
       <td><span class="pill ${t.type==='GRN'?'pill-ok':'pill-info'}">${t.type}</span></td>
@@ -341,11 +960,14 @@ function renderInventory() {
       <td><strong>${t.qty > 0 ? '+' : ''}${t.qty} ${t.unit}</strong></td>
       <td>${t.project}</td><td>${t.by}</td>
     </tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">No live transactions yet — issue material or receive a GRN to see real-time updates!</td></tr>') + '</tbody>';
+  document.getElementById('live-txns-table').innerHTML = txnHtml;
+  document.getElementById('audit-history-table').innerHTML = txnHtml;
 }
 
 function renderQuotes() {
+  const query = document.getElementById('quote-search')?.value.trim().toLowerCase() || '';
   document.getElementById('quotes-table').innerHTML = `<thead><tr><th>Item</th><th>Quote</th><th>Vendor</th><th>Raw Quote</th><th>Rate (ex-GST)</th><th>Landed (Std)</th><th>vs Last Price</th><th>MOQ & Pack</th><th>Payment</th></tr></thead><tbody>` +
-    STATE.quotes.map(q => `<tr>
+    STATE.quotes.filter(q => !query || [q['Item Code'], q['Item Name'], q.Vendor, q.Quote].some(value => String(value || '').toLowerCase().includes(query))).map(q => `<tr>
       <td><code>${q['Item Code']}</code> ${q['Item Name']}</td>
       <td><strong>${q.Quote}</strong></td>
       <td>${q.Vendor}</td>
@@ -363,10 +985,9 @@ let LAST_PARSED = [];
 async function parseWhatsApp() {
   const message = document.getElementById('wa-msg').value;
   const requester = document.getElementById('wa-requester').value;
-  const groq_api_key = document.getElementById('wa-groq-key').value;
   const r = await fetch('/api/parse_whatsapp', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ message, requester, groq_api_key })
+    body: JSON.stringify({ message, requester })
   });
   const data = await r.json();
   LAST_PARSED = data.requests || [];
@@ -464,10 +1085,12 @@ async function issueMaterial(item_code, qty, project, requester) {
 function initQuoteSim() {
   const sel = document.getElementById('sim-item');
   if (!sel || sel.options.length > 0) { renderQuoteSim(); return; }
-  const items = [...new Set(STATE.quotes.map(q => q.item_code))];
+  const items = [...new Set(STATE.quotes.map(q => q['Item Code'] || q.item_code).filter(Boolean))];
   sel.innerHTML = items.map(code => {
-    const q = STATE.quotes.find(x => x.item_code === code);
-    return `<option value="${code}">${code} — ${q.item_name} (${q.stock_unit})</option>`;
+    const q = STATE.quotes.find(x => (x['Item Code'] || x.item_code) === code);
+    const itemName = q['Item Name'] || q.item_name || code;
+    const stockUnit = q['Stock Unit'] || q.stock_unit || '';
+    return `<option value="${escapeHTML(code)}">${escapeHTML(code)} — ${escapeHTML(itemName)}${stockUnit ? ` (${escapeHTML(stockUnit)})` : ''}</option>`;
   }).join('');
   renderQuoteSim();
 }
@@ -477,25 +1100,33 @@ function renderQuoteSim() {
   if (!sel || !sel.value) return;
   const code = sel.value;
   const qty = Math.max(1, parseFloat(document.getElementById('sim-qty').value) || 1);
-  const rows = STATE.quotes.filter(q => q.item_code === code).map(q => {
-    const rateEx = parseFloat(q.norm_rate_ex_gst) || 0;
+  const rows = STATE.quotes.filter(q => (q['Item Code'] || q.item_code) === code).map(q => {
+    const stockUnit = q['Stock Unit'] || q.stock_unit || '';
+    const rateEx = parseFloat(q.Rate_Ex_GST ?? q.norm_rate_ex_gst) || 0;
     const matEx = +(rateEx * qty).toFixed(2);
     const gst = +(matEx * 0.18).toFixed(2);
     const total = +(matEx + gst).toFixed(2);
-    const masterRate = parseFloat(q.master_last_price) || 0;
-    const vsMaster = masterRate ? +((rateEx - masterRate) / masterRate * 100).toFixed(1) : 0;
+    const landed = parseFloat(q.Landed_Ex_GST_StdOrder) || 0;
+    const masterRate = parseFloat(q.Last_Price_Ex_GST ?? q.master_last_price) || 0;
+    const storedComparison = parseFloat(q.Vs_Last_Price_Pct);
+    const vsMaster = Number.isFinite(storedComparison) ? storedComparison : masterRate ? +((rateEx - masterRate) / masterRate * 100).toFixed(1) : 0;
+    const vendor = q.Vendor || q.vendor || 'Vendor';
+    const quoteId = q.Quote || q.quote_id || '';
+    const pack = q.MOQ_Pack || q.pack_or_basis || 'Standard pack';
+    const leadTime = q.Lead_Time_Days ?? q.lead_time_days;
+    const payment = q.Payment || q.payment || 'Terms not stated';
     return `<tr>
-      <td><strong>${q.vendor}</strong> (${q.quote_id})</td>
-      <td>${q.pack_or_basis}</td>
-      <td>₹${rateEx.toFixed(2)} / ${q.stock_unit}</td>
+      <td><strong>${escapeHTML(vendor)}</strong>${quoteId ? ` (${escapeHTML(quoteId)})` : ''}</td>
+      <td>${escapeHTML(pack)}</td>
+      <td>₹${rateEx.toFixed(2)} / ${escapeHTML(stockUnit)}</td>
       <td>₹${matEx.toLocaleString('en-IN')}</td>
       <td>₹${gst.toLocaleString('en-IN')}</td>
       <td><strong>₹${total.toLocaleString('en-IN')}</strong></td>
       <td><span class="pill ${vsMaster <= 0 ? 'pill-ok' : 'pill-warn'}">${vsMaster > 0 ? '+' : ''}${vsMaster}% vs Master</span></td>
-      <td style="font-size:12px;color:var(--muted)">${q.freight_terms || 'Check freight'}</td>
+      <td>₹${landed.toLocaleString('en-IN')} · ${escapeHTML(leadTime ?? '—')} days · ${escapeHTML(payment)}</td>
     </tr>`;
   }).join('');
-  document.getElementById('sim-table').innerHTML = `<thead><tr><th>Vendor</th><th>Pack / Basis</th><th>Norm. Rate (ex-GST)</th><th>Material (${qty})</th><th>18% GST</th><th>Est. Cash Outlay</th><th>vs Last Price</th><th>Freight / Terms</th></tr></thead><tbody>${rows}</tbody>`;
+  document.getElementById('sim-table').innerHTML = `<thead><tr><th>Vendor</th><th>MOQ / Pack</th><th>Rate (ex-GST)</th><th>Material (${qty})</th><th>18% GST</th><th>Est. Cash Outlay</th><th>vs Last Price</th><th>Landed / Lead / Payment</th></tr></thead><tbody>${rows || '<tr><td colspan="8" style="text-align:center;color:var(--muted)">No vendor quotes for this material.</td></tr>'}</tbody>`;
 }
 
 async function approvePO(po_id) {
