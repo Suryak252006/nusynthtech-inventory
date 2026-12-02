@@ -21,7 +21,17 @@ python3 app_server.py
 
 ---
 
-## 2. Deliverable Map
+## 2. Render Deployment
+This app requires a Supabase project at startup; it does not fall back to local JSON or CSV data.
+
+1. In Supabase, open the project's API settings and copy the project URL into Render as `SUPABASE_URL`.
+2. Copy the project's **service_role** (legacy) or **secret** key into Render as `SUPABASE_SERVICE_ROLE_KEY`. The existing `SUPABASE_KEY` name is also accepted for compatibility. Do not use the `anon`/publishable key.
+3. In Render, open the web service's **Environment** settings, add both variables, save, and redeploy. If creating the service from `render.yaml`, Render requests these values because they are marked `sync: false`.
+4. Check the deploy log. A successful startup prints `NuSynthTech Storekeeper Dashboard running...`; a Supabase connection-check failure includes the database/API error to investigate next.
+
+Treat `SUPABASE_SERVICE_ROLE_KEY` as a password: keep it only in Render's server-side environment settings, never in `static/index.html`, browser storage, or a committed file. If the key was exposed, rotate it in Supabase and update Render.
+
+## 3. Deliverable Map
 | Level | Output Files |
 |---|---|
 | **Level 1** | `outputs/level1_stock_on_hand.csv`, `outputs/level1_cleaned_ledger.csv`, `DATA_AUDIT_REPORT.md` |
@@ -32,7 +42,7 @@ python3 app_server.py
 
 ---
 
-## 3. Key Business Assumptions
+## 4. Key Business Assumptions
 1. **Reference Date:** `1-Dec-2026` (all ledger movements are `01-Jun-2026` to `30-Nov-2026`).
 2. **Usable vs. Book Stock:** 4 opening chemical lots expired before `1-Dec-2026` with zero fresh GRNs (`SOL-006` THF, `REA-008` NaBH4, `REA-013` Pd/C 10%, `REA-020` Hydrazine — ₹75,592 total). For lab safety, Usable SOH is forced to `0` while Book SOH remains visible.
 3. **Open-PO Netting:** Draft POs are triggered only when `Effective SOH (Usable SOH + Open PO Qty) < Reorder Level`. Overdue open POs (`PO-26-067`, `PO-26-068`, `PO-26-066`) are escalated rather than duplicated.
@@ -41,7 +51,7 @@ python3 app_server.py
 
 ---
 
-## 4. What Doesn't Work Yet (Known Limitations for Production)
+## 5. What Doesn't Work Yet (Known Limitations for Production)
 - **Authentication & Multi-User Concurrency:** Currently uses a demo Role Switcher and local JSON state; production Month 1 migrates to Supabase Postgres with Row-Level Security (RLS) and optimistic locking.
 - **Direct WhatsApp Webhook:** Currently copy-paste into Tab 2; Month 1 connects WhatsApp Business API.
 - **Tally / Zoho Books Sync & Barcode Printing:** Planned in Month 2 alongside Bengaluru inter-lab transfers.

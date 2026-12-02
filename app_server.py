@@ -23,7 +23,10 @@ TODAY_STR = datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
 # This key is server-only. It must be the project's service-role/secret key; never put it in HTML.
-SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+SUPABASE_SERVICE_ROLE_KEY = (
+    os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    or os.environ.get("SUPABASE_KEY", "").strip()
+)
 # The app has no identity layer. Keep HTTP mutations off unless an operator deliberately
 # opts into an unauthenticated shared-demo write mode.
 DEMO_WRITES_ENABLED = os.environ.get("NUSYNTH_ENABLE_UNAUTHENTICATED_DEMO_WRITES", "").strip().lower() == "true"
@@ -427,8 +430,19 @@ class AppHandler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
-    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
-        raise SystemExit("Set SUPABASE_URL and server-only SUPABASE_SERVICE_ROLE_KEY before starting this DB-backed app.")
+    missing_config = []
+    if not SUPABASE_URL:
+        missing_config.append("SUPABASE_URL")
+    if not SUPABASE_SERVICE_ROLE_KEY:
+        missing_config.append("SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_KEY)")
+    if missing_config:
+        missing = ", ".join(missing_config)
+        raise SystemExit(
+            f"Missing required environment variable(s): {missing}. "
+            "In Render, open this web service's Environment settings, add the missing values, "
+            "and redeploy. See the README's Render deployment section. "
+            "Keep the service-role key server-only; never add it to static/index.html."
+        )
     try:
         load_state_from_db()
     except DataStoreError as exc:
