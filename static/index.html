@@ -285,8 +285,8 @@
       </details>
       <details class="nav-group" open>
         <summary>Operations</summary>
-        <button id="nav-intake" class="side-link" data-title="Lab Requests" onclick="showTab('intake', this)"><span class="nav-icon">⚗</span>Lab Requests<span class="nav-badge hidden" id="request-count">0</span></button>
         <button id="nav-super-intelligence" class="side-link" data-title="Super Intelligence" onclick="openSuperIntelligence(this)"><span class="nav-icon">✧</span>Super Intelligence</button>
+        <button id="nav-intake" class="side-link" data-title="Lab Requests" onclick="showTab('intake', this)"><span class="nav-icon">⚗</span>Lab Requests<span class="nav-badge hidden" id="request-count">0</span></button>
         <button id="nav-projects" class="side-link" data-title="Projects" onclick="showTab('projects', this)"><span class="nav-icon">◇</span>Projects</button>
         <button id="nav-inventory" class="side-link" data-title="Inventory" onclick="showTab('inventory', this)"><span class="nav-icon">▣</span>Inventory<span class="nav-badge hidden" id="inventory-count">0</span></button>
         <button id="nav-pos" class="side-link" data-title="Procurement" onclick="showTab('pos', this)"><span class="nav-icon">▱</span>Procurement<span class="nav-badge hidden" id="procurement-count">0</span></button>
@@ -383,9 +383,17 @@
     </div>
   </section>
 
-  <!-- LAB REQUESTS: AI-assisted entry and request history live together. -->
+  <!-- LAB REQUESTS: separate request queue -->
   <section id="tab-intake" class="hidden">
-    <details id="ai-entry-panel" class="card ai-entry">
+    <div class="card">
+      <h2>Lab request queue <select id="request-search" onchange="renderRequests()" aria-label="Filter lab requests" style="width:190px"><option value="all">All requests</option><option value="ACTIVE">Active</option><option value="NEEDS_CLARIFICATION">Needs clarification</option><option value="DUPLICATE">Duplicates</option><option value="CANCELLED">Cancelled</option><option value="off-catalog">Off-catalog</option><option value="needs-review">Needs review</option></select></h2>
+      <div class="scroll"><table id="all-requests-table"></table></div>
+    </div>
+  </section>
+
+  <!-- SUPER INTELLIGENCE: AI-assisted request entry -->
+  <section id="tab-super-intelligence" class="hidden">
+    <details id="ai-entry-panel" class="card ai-entry" open>
       <summary>＋ New request · AI-assisted WhatsApp entry</summary>
       <div class="ai-entry-content">
         <h2>Parse request and check live stock</h2>
@@ -402,10 +410,6 @@
         <div id="wa-result"></div>
       </div>
     </details>
-    <div class="card">
-      <h2>Lab request queue <select id="request-search" onchange="renderRequests()" aria-label="Filter lab requests" style="width:190px"><option value="all">All requests</option><option value="ACTIVE">Active</option><option value="NEEDS_CLARIFICATION">Needs clarification</option><option value="DUPLICATE">Duplicates</option><option value="CANCELLED">Cancelled</option><option value="off-catalog">Off-catalog</option><option value="needs-review">Needs review</option></select></h2>
-      <div class="scroll"><table id="all-requests-table"></table></div>
-    </div>
   </section>
 
   <!-- TAB 3: POs & APPROVALS -->
@@ -524,7 +528,6 @@ function showTab(name, btn) {
   if (name === 'pos') showProcurementView('orders');
   if (name === 'inventory') showInventoryView('stock');
   if (name === 'data-audit') showDataAuditView('exceptions');
-  if (name === 'intake') renderRequests();
   closeSidebar();
 }
 
@@ -588,15 +591,10 @@ function closeSidebar() {
 }
 
 function openSuperIntelligence(btn) {
-  showTab('intake', btn || document.getElementById('nav-super-intelligence') || document.getElementById('nav-intake'));
+  showTab('super-intelligence', btn || document.getElementById('nav-super-intelligence'));
   const panel = document.getElementById('ai-entry-panel');
   if (panel) panel.open = true;
   document.getElementById('wa-msg')?.focus();
-}
-
-function setSample(req, msg) {
-  document.getElementById('wa-requester').value = req;
-  document.getElementById('wa-msg').value = msg;
 }
 
 async function loadState() {
@@ -682,25 +680,23 @@ function selectSearchResultFromElement(element) {
     showTab('pos', document.getElementById('nav-pos'));
     renderPOs();
   } else if (kind === 'request') {
-    selectRequestFromGlobalSearch(query);
+    const filter = document.getElementById('request-search');
+    showTab('intake', document.getElementById('nav-intake'));
+    if (filter) {
+      filter.querySelectorAll('option[data-search-result="true"]').forEach(option => option.remove());
+      const option = document.createElement('option');
+      option.value = `message:${query}`;
+      option.textContent = `Message #${query}`;
+      option.dataset.searchResult = 'true';
+      filter.appendChild(option);
+      filter.value = option.value;
+    }
+    renderRequests();
   } else {
     document.getElementById('quote-search').value = query;
     openProcurementQuotes();
     renderQuotes();
   }
-}
-
-function selectRequestFromGlobalSearch(messageId) {
-  const filter = document.getElementById('request-search');
-  filter.querySelectorAll('option[data-search-result="true"]').forEach(option => option.remove());
-  const option = document.createElement('option');
-  option.value = `message:${messageId}`;
-  option.textContent = `Message #${messageId}`;
-  option.dataset.searchResult = 'true';
-  filter.appendChild(option);
-  filter.value = option.value;
-  showTab('intake', document.getElementById('nav-intake'));
-  renderRequests();
 }
 
 function renderDatabaseNotice() {
@@ -730,8 +726,8 @@ function renderAll() {
   renderProjectSummary();
   renderRecentActivity();
   renderProjectReadiness();
-  renderPOs();
   renderRequests();
+  renderPOs();
   renderInventory();
   renderQuotes();
   renderSettingsMasters();
@@ -937,19 +933,17 @@ function renderRequests() {
     if (filter.startsWith('message:')) return String(request.msg_id) === filter.slice(8);
     return request.status === filter;
   };
-  const html = `<thead><tr><th>#</th><th>From</th><th>Item</th><th>Qty</th><th>Project</th><th>Status</th><th>Stock Check</th><th>Human Check Flag</th></tr></thead><tbody>` +
-    STATE.requests.filter(matchesFilter).map(r => `<tr>
-      <td>${r.msg_id}</td>
-      <td>${r.requester}</td>
-      <td><code>${r.item_code}</code> ${r.item_name}</td>
-      <td>${r.qty_stock_unit ?? '—'} ${r.stock_unit || ''}</td>
-      <td>${r.project || '—'}</td>
-      <td><span class="pill ${r.status==='ACTIVE'?'pill-info':r.status==='CANCELLED'||r.status==='DUPLICATE'?'pill-warn':'pill-danger'}">${r.status}</span></td>
-      <td><span class="pill ${r.can_fulfill_now==='YES'?'pill-ok':r.can_fulfill_now==='NO (SHORTAGE)'?'pill-danger':'pill-warn'}">${r.can_fulfill_now}</span></td>
-      <td style="font-size:12px;color:var(--muted)">${r.human_check || '—'}</td>
-    </tr>`).join('') + '</tbody>';
-  document.getElementById('all-requests-table').innerHTML = html;
-  renderDataExceptions();
+  const rows = STATE.requests.filter(matchesFilter).map(request => `<tr>
+    <td>${escapeHTML(request.msg_id)}</td>
+    <td>${escapeHTML(request.requester)}</td>
+    <td><code>${escapeHTML(request.item_code)}</code> ${escapeHTML(request.item_name)}</td>
+    <td>${request.qty_stock_unit ?? '—'} ${escapeHTML(request.stock_unit || '')}</td>
+    <td>${escapeHTML(request.project || '—')}</td>
+    <td><span class="pill ${request.status==='ACTIVE'?'pill-info':request.status==='CANCELLED'||request.status==='DUPLICATE'?'pill-warn':'pill-danger'}">${escapeHTML(request.status)}</span></td>
+    <td><span class="pill ${request.can_fulfill_now==='YES'?'pill-ok':request.can_fulfill_now==='NO (SHORTAGE)'?'pill-danger':'pill-warn'}">${escapeHTML(request.can_fulfill_now || '—')}</span></td>
+    <td style="font-size:12px;color:var(--muted)">${escapeHTML(request.human_check || '—')}</td>
+  </tr>`).join('');
+  document.getElementById('all-requests-table').innerHTML = `<thead><tr><th>#</th><th>From</th><th>Item</th><th>Qty</th><th>Project</th><th>Status</th><th>Stock Check</th><th>Human Check Flag</th></tr></thead><tbody>${rows || '<tr><td colspan="8" style="text-align:center;color:var(--muted)">No lab requests match this filter.</td></tr>'}</tbody>`;
 }
 
 function renderDataExceptions() {
@@ -1031,6 +1025,7 @@ async function parseWhatsApp() {
     body: JSON.stringify({ message, requester })
   });
   const data = await r.json();
+  if (!r.ok) return toast(data.error || 'Request parsing failed');
   LAST_PARSED = data.requests || [];
   renderParsedCards();
 }
@@ -1040,45 +1035,34 @@ function renderParsedCards() {
     const qty = req.qty_stock_unit;
     const usable = req.usable_soh;
     const hasQty = qty !== null && qty !== '' && !isNaN(parseFloat(qty)) && parseFloat(qty) > 0;
-    const hasProj = req.project && req.project !== '';
+    const hasProj = Boolean(req.project);
     const isCatalog = req.item_code && req.item_code !== 'OFF-CATALOG';
     const enoughStock = isCatalog && hasQty && usable !== null && usable >= parseFloat(qty);
 
-    const packHtml = (req.pack_info && req.pack_info.ambiguous) ? `
+    const packHtml = req.pack_info?.ambiguous ? `
       <div style="margin-top:8px;padding:8px 10px;background:var(--warn-bg);border:1px solid #fde68a;border-radius:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <span style="font-size:12px;font-weight:600;color:var(--warn);">Resolve '${req.pack_info.count} ${req.pack_info.container}':</span>
         ${req.pack_info.options.map(opt => `<button class="btn btn-outline btn-sm" onclick="applyPack(${idx}, ${opt})">${opt} ${req.stock_unit}/${req.pack_info.container.replace(/s$/,'')} (= ${opt * req.pack_info.count} ${req.stock_unit})</button>`).join('')}
       </div>` : '';
 
-    return `
-    <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-top:10px;background:#f8fafc;">
+    return `<div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-top:10px;background:#f8fafc;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
         <div style="flex:1;min-width:260px;">
-          <strong><code>${req.item_code}</code> ${req.item_name}</strong>
+          <strong><code>${escapeHTML(req.item_code)}</code> ${escapeHTML(req.item_name)}</strong>
           ${req.expired_flag === 'EXPIRED' ? '<span class="pill pill-danger">EXPIRED LOT (0 USABLE)</span>' : ''}
-          <div style="font-size:12px;color:var(--muted);margin-top:4px;">Live Usable SOH: <strong>${usable ?? 'N/A'} ${req.stock_unit || ''}</strong> | Flags: ${req.human_check || 'None'}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">Live Usable SOH: <strong>${usable ?? 'N/A'} ${escapeHTML(req.stock_unit || '')}</strong> | Flags: ${escapeHTML(req.human_check || 'None')}</div>
           ${packHtml}
           <div style="display:grid;grid-template-columns:140px 160px;gap:10px;margin-top:10px;">
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--muted);">Confirm Qty (${req.stock_unit || 'unit'})</label>
-              <input type="number" step="0.1" value="${hasQty ? qty : ''}" placeholder="Enter qty" style="${!hasQty ? 'border-color:var(--warn);background:var(--warn-bg);' : ''}" onchange="setParsedField(${idx}, 'qty_stock_unit', parseFloat(this.value))" />
-            </div>
-            <div>
-              <label style="font-size:11px;font-weight:600;color:var(--muted);">Confirm Project *</label>
-              <select style="${!hasProj ? 'border-color:var(--warn);background:var(--warn-bg);' : ''}" onchange="setParsedField(${idx}, 'project', this.value)">
-                <option value="">-- Select Project --</option>
-                ${['RD-101','RD-102','RD-103','RD-104','LAB-OVERHEAD'].map(p => `<option value="${p}" ${req.project===p?'selected':''}>${p}</option>`).join('')}
-              </select>
-            </div>
+            <div><label style="font-size:11px;font-weight:600;color:var(--muted);">Confirm Qty (${escapeHTML(req.stock_unit || 'unit')})</label><input type="number" step="0.1" value="${hasQty ? qty : ''}" placeholder="Enter qty" onchange="setParsedField(${idx}, 'qty_stock_unit', parseFloat(this.value))" /></div>
+            <div><label style="font-size:11px;font-weight:600;color:var(--muted);">Confirm Project *</label><select onchange="setParsedField(${idx}, 'project', this.value)"><option value="">-- Select Project --</option>${['RD-101','RD-102','RD-103','RD-104','LAB-OVERHEAD'].map(p => `<option value="${p}" ${req.project===p?'selected':''}>${p}</option>`).join('')}</select></div>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
-          ${!isCatalog ? `<span class="pill pill-danger">Off-Catalog (Add to Master)</span>` :
-            !hasQty ? `<span class="pill pill-warn">Select Pack / Enter Qty</span>` :
-            !hasProj ? `<span class="pill pill-warn">Select Project to Issue</span>` :
-            enoughStock ? `<button class="btn btn-primary btn-sm" onclick="issueMaterial('${req.item_code}', ${parseFloat(qty)}, '${req.project}', '${req.requester}')">Issue ${qty} ${req.stock_unit} Now</button>` :
-            `<span class="pill pill-danger">Shortage (${usable} < ${qty})</span>
-             <button class="btn btn-danger btn-sm" onclick="draftPOFromReq('${req.item_code}', ${parseFloat(qty)}, '${req.requester}', '${req.project}')">Draft PO for Shortage</button>`}
+          ${!isCatalog ? '<span class="pill pill-danger">Off-Catalog (Add to Master)</span>' :
+            !hasQty ? '<span class="pill pill-warn">Select Pack / Enter Qty</span>' :
+            !hasProj ? '<span class="pill pill-warn">Select Project to Issue</span>' :
+            enoughStock ? `<button class="btn btn-primary btn-sm" onclick="issueMaterial('${escapeHTML(req.item_code)}', ${parseFloat(qty)}, '${escapeHTML(req.project)}', '${escapeHTML(req.requester)}')">Issue ${qty} ${escapeHTML(req.stock_unit)} Now</button>` :
+            `<span class="pill pill-danger">Shortage (${usable} < ${qty})</span><button class="btn btn-danger btn-sm" onclick="draftPOFromReq('${escapeHTML(req.item_code)}', ${parseFloat(qty)}, '${escapeHTML(req.requester)}', '${escapeHTML(req.project)}')">Draft PO for Shortage</button>`}
         </div>
       </div>
     </div>`;
@@ -1100,25 +1084,19 @@ function setParsedField(idx, field, val) {
 }
 
 async function draftPOFromReq(item_code, req_qty, requester, project) {
-  const r = await fetch('/api/draft_po', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ item_code, qty: req_qty, reason: `Shortage for ${requester} (${project}): requested ${req_qty}` })
-  });
+  const r = await fetch('/api/draft_po', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({item_code, qty:req_qty, reason:`Shortage for ${requester} (${project}): requested ${req_qty}`})});
   const res = await r.json();
-  if (res.error) return toast('Error: ' + res.error);
+  if (!r.ok) return toast(res.error || 'Draft PO failed');
   const refreshed = await refreshAfterMutation(res);
-  toast(`Drafted ${res.po_id} for ${item_code} — visible in Procurement!${refreshed ? '' : ' Database write succeeded, but refresh failed; reload before retrying.'}`);
+  toast(`Drafted ${res.po_id} for ${item_code}!${refreshed ? '' : ' Reload before retrying.'}`);
 }
 
 async function issueMaterial(item_code, qty, project, requester) {
-  const r = await fetch('/api/issue', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ item_code, qty, project, requester })
-  });
+  const r = await fetch('/api/issue', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({item_code, qty, project, requester})});
   const res = await r.json();
-  if (res.error) return toast('Error: ' + res.error);
+  if (!r.ok) return toast(res.error || 'Issue failed');
   const refreshed = await refreshAfterMutation(res);
-  toast(`Issued ${qty} of ${item_code} (${res.txn_id})` + (res.auto_po ? ` — Auto-drafted ${res.auto_po.po_id}!` : '') + (refreshed ? '' : ' Database write succeeded, but refresh failed; reload before retrying.'));
+  toast(`Issued ${qty} of ${item_code} (${res.txn_id})${refreshed ? '' : ' Reload before retrying.'}`);
 }
 
 function initQuoteSim() {
