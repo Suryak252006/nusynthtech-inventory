@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NuSynthTech — Level 5: One-Page Enterprise Architecture & 3-Month Roadmap</title>
+<style>
+  :root {
+    --navy: #0f172a; --teal: #0f766e; --teal-light: #f0fdfa; --border: #cbd5e1;
+    --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --muted: #64748b;
+    --danger: #b91c1c; --danger-bg: #fef2f2; --warn: #b45309; --warn-bg: #fffbeb;
+    --info: #1d4ed8; --info-bg: #eff6ff;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.45; }
+  .page { max-width: 1120px; margin: 16px auto; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; box-shadow: 0 4px 20px rgba(15,23,42,0.06); }
+  .hdr { background: var(--navy); color: #fff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .hdr h1 { margin: 0; font-size: 19px; letter-spacing: -0.3px; }
+  .hdr .sub { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+  .badge { background: var(--teal); color: #fff; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .content { padding: 18px 24px 22px; }
+  h2 { font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--teal); border-bottom: 2px solid #e2e8f0; padding-bottom: 5px; margin: 16px 0 10px; }
+  h2:first-child { margin-top: 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .box { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: #fff; }
+  .box h3 { margin: 0 0 6px; font-size: 13px; color: var(--navy); display: flex; justify-content: space-between; align-items: center; }
+  .pill { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
+  .p-m1 { background: var(--teal-light); color: var(--teal); border: 1px solid #99f6e4; }
+  .p-m2 { background: var(--info-bg); color: var(--info); border: 1px solid #bfdbfe; }
+  .p-m3 { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+  .p-risk { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+  ul { margin: 6px 0 0; padding-left: 16px; }
+  li { margin-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { background: #f1f5f9; text-align: left; padding: 7px 9px; font-size: 11px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+  td { padding: 7px 9px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  .arch-wrap { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 10px; overflow-x: auto; }
+  .kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+  .kpi { background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 9px 11px; }
+  .kpi .k-lbl { font-size: 10.5px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .kpi .k-val { font-size: 15px; font-weight: 800; color: var(--navy); margin-top: 2px; }
+  @media (max-width: 820px) { .grid-2, .grid-3, .kpi-strip { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hdr">
+    <div>
+      <h1>NuSynthTech — Enterprise Supply Chain Architecture & 3-Month Rollout</h1>
+      <div class="sub">From 55-SKU Mysuru R&D Lab to Multi-Site R&D (Bengaluru) &amp; Partner Manufacturing &nbsp;|&nbsp; Reference Baseline: 01-Dec-2026</div>
+    </div>
+    <span class="badge">LEVEL 5 DELIVERABLE</span>
+  </div>
+
+  <div class="content">
+    <!-- SECTION 1: END-TO-END ARCHITECTURE DIAGRAM -->
+    <h2>1. Target Enterprise Architecture (5 Connected Functions, 1 Single Source of Truth)</h2>
+    <div class="arch-wrap">
+      <svg viewBox="0 0 1040 235" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+          </marker>
+        </defs>
+
+        <!-- Layer Labels -->
+        <text x="10" y="20" font-size="11" font-weight="700" fill="#64748b">CHANNELS / USERS</text>
+        <text x="10" y="102" font-size="11" font-weight="700" fill="#64748b">CORE PLATFORM</text>
+        <text x="10" y="188" font-size="11" font-weight="700" fill="#64748b">DATA &amp; AI ENGINE</text>
+
+        <!-- Row 1: 5 Business Functions -->
+        <rect x="135" y="6" width="165" height="58" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+        <text x="217" y="26" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">1. R&amp;D Scientists</text>
+        <text x="217" y="42" text-anchor="middle" font-size="10" fill="#334155">WhatsApp / Quick Form</text>
+        <text x="217" y="55" text-anchor="middle" font-size="10" fill="#334155">Project RD-101..104, BOMs</text>
+
+        <rect x="315" y="6" width="165" height="58" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5"/>
+        <text x="397" y="26" text-anchor="middle" font-size="12" font-weight="700" fill="#115e59">2. Stores &amp; QC</text>
+        <text x="397" y="42" text-anchor="middle" font-size="10" fill="#334155">FEFO Issue, Partial GRN</text>
+        <text x="397" y="55" text-anchor="middle" font-size="10" fill="#334155">Expiry/QC Hold, Cycle Count</text>
+
+        <rect x="495" y="6" width="165" height="58" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+        <text x="577" y="26" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">3. Purchasing</text>
+        <text x="577" y="42" text-anchor="middle" font-size="10" fill="#334155">Quote Norm., MOV Check</text>
+        <text x="577" y="55" text-anchor="middle" font-size="10" fill="#334155">Draft POs, Vendor OTIF</text>
+
+        <rect x="675" y="6" width="165" height="58" rx="6" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+        <text x="757" y="26" text-anchor="middle" font-size="12" font-weight="700" fill="#5b21b6">4. Logistics</text>
+        <text x="757" y="42" text-anchor="middle" font-size="10" fill="#334155">Mysuru ↔ Bengaluru</text>
+        <text x="757" y="55" text-anchor="middle" font-size="10" fill="#334155">Inter-Lab Transfer &amp; Hazmat</text>
+
+        <rect x="855" y="6" width="175" height="58" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+        <text x="942" y="26" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">5. Partner Mfg (CMO)</text>
+        <text x="942" y="42" text-anchor="middle" font-size="10" fill="#334155">Scale-Up BOM Explosion</text>
+        <text x="942" y="55" text-anchor="middle" font-size="10" fill="#334155">Batch Yield &amp; Job-Work Stock</text>
+
+        <!-- Arrows Row 1 -> Row 2 -->
+        <line x1="217" y1="64" x2="217" y2="86" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="397" y1="64" x2="397" y2="86" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="577" y1="64" x2="577" y2="86" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="757" y1="64" x2="757" y2="86" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="942" y1="64" x2="942" y2="86" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- Row 2: Core Platform -->
+        <rect x="135" y="88" width="895" height="54" rx="8" fill="#0f172a"/>
+        <text x="582" y="109" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">NuSynthTech Operations Hub (Role-Based Web App + API Gateway)</text>
+        <text x="582" y="128" text-anchor="middle" font-size="11" fill="#94a3b8">Deterministic Rules Engine: Unit/Density Normalization · Pack-Size Gate · FEFO Lot Allocation · Open-PO Netting · Approval &amp; Audit Trail</text>
+
+        <!-- Arrows Row 2 -> Row 3 -->
+        <line x1="280" y1="142" x2="280" y2="168" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="582" y1="142" x2="582" y2="168" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+        <line x1="885" y1="142" x2="885" y2="168" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- Row 3: Data & AI -->
+        <rect x="135" y="170" width="290" height="56" rx="6" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+        <text x="280" y="191" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Groq AI Extraction Layer</text>
+        <text x="280" y="207" text-anchor="middle" font-size="10" fill="#475569">llama-3.3-70b (temp=0, JSON, SHA-256 cache)</text>
+        <text x="280" y="220" text-anchor="middle" font-size="10" fill="#475569">WhatsApp Intake &amp; Vendor Quote Parsing</text>
+
+        <rect x="440" y="170" width="285" height="56" rx="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
+        <text x="582" y="191" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Supabase Postgres (System of Record)</text>
+        <text x="582" y="207" text-anchor="middle" font-size="10" fill="#475569">Immutable Ledger · Lots/Expiry · POs/GRNs</text>
+        <text x="582" y="220" text-anchor="middle" font-size="10" fill="#475569">Multi-Site Stock · Row-Level Security (RLS)</text>
+
+        <rect x="740" y="170" width="290" height="56" rx="6" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+        <text x="885" y="191" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">External Integrations</text>
+        <text x="885" y="207" text-anchor="middle" font-size="10" fill="#475569">WhatsApp Business API · Tally/Zoho Books</text>
+        <text x="885" y="220" text-anchor="middle" font-size="10" fill="#475569">COA/MSDS Docs · Barcode/QR Label Print</text>
+      </svg>
+    </div>
+
+    <!-- SECTION 2: 3-MONTH ROLLOUT ROADMAP -->
+    <h2>2. Phased 3-Month Implementation Roadmap</h2>
+    <div class="grid-3">
+      <div class="box">
+        <h3>Month 1: Stabilize Mysuru Lab <span class="pill p-m1">DAYS 1–30</span></h3>
+        <ul>
+          <li><strong>Migrate off Sheets → Supabase:</strong> Lock Item Master (55+ SKUs), Vendor Master (with <em>actual</em> lead times), and immutable Stock Ledger.</li>
+          <li><strong>Physical Count &amp; Lot Quarantine:</strong> Reconcile Silica Gel (<code>REA-018</code>) &amp; TLC plates (<code>CON-003</code>); dispose/retest ₹75,592 expired lots.</li>
+          <li><strong>Daily Storekeeper Workflow:</strong> Go live with WhatsApp Groq AI intake, mandatory Pack-Size &amp; Project gates, FEFO issue, and 1-click Draft POs.</li>
+          <li><strong>Exit Gate:</strong> &gt;90% requests logged in-app; zero unrecorded issues.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Month 2: Bengaluru + Procurement <span class="pill p-m2">DAYS 31–60</span></h3>
+        <ul>
+          <li><strong>Multi-Site Stock &amp; Logistics:</strong> Add <code>location_id</code> (Mysuru, Bengaluru, In-Transit); dispatch/receive inter-lab transfer notes with hazmat/cold-chain flags.</li>
+          <li><strong>3-Way Match &amp; Quote Engine:</strong> Link Vendor Quotes → PO → Partial GRN → Invoice; export GST-ready vouchers to Tally/Zoho.</li>
+          <li><strong>Vendor OTIF Scorecard:</strong> Track promised vs. actual delivery (e.g., flag <code>V08 Vedant</code> 18.5d lag) and automate overdue reminders.</li>
+          <li><strong>Exit Gate:</strong> Project material cost tracked per <code>RD-101..104</code>.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Month 3: Partner Mfg &amp; Scale-Up <span class="pill p-m3">DAYS 61–90</span></h3>
+        <ul>
+          <li><strong>BOM Explosion &amp; MRP-Lite:</strong> Link R&amp;D synthesis recipes (BOMs) to planned pilot/CMO batches to auto-calculate bulk raw-material demand.</li>
+          <li><strong>CMO Job-Work Inventory:</strong> Track NuSynthTech-supplied intermediates/catalysts at partner plants + batch yield &amp; COA traceability.</li>
+          <li><strong>Approval &amp; Compliance Controls:</strong> Enforce maker-checker approvals (&gt;₹25,000 POs), restricted-chemical release, and 30/60/90-day expiry alerts.</li>
+          <li><strong>Exit Gate:</strong> End-to-end lot traceability from vendor GRN to CMO batch.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SECTION 3: RISKS & MITIGATIONS + SUCCESS METRICS -->
+    <div class="grid-2" style="margin-top: 14px;">
+      <div>
+        <h2>3. Top Operational Risks &amp; Concrete Mitigations</h2>
+        <table>
+          <thead><tr><th>Risk</th><th>Impact</th><th>Built-In Mitigation</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>Scientist Bypass</strong><br/><span style="color:var(--muted)">Back to raw WhatsApp</span></td>
+              <td><span class="pill p-risk">HIGH</span></td>
+              <td>Keep intake &lt;20 sec via Groq AI WhatsApp paste/bot; no multi-page ERP forms for scientists.</td>
+            </tr>
+            <tr>
+              <td><strong>Ambiguous Units</strong><br/><span style="color:var(--muted)">"2 tins", kg vs L</span></td>
+              <td><span class="pill p-risk">HIGH</span></td>
+              <td>Deterministic density conversion + mandatory inline Pack-Size selector before stock check.</td>
+            </tr>
+            <tr>
+              <td><strong>Phantom Stock</strong><br/><span style="color:var(--muted)">Unlogged returns / typos</span></td>
+              <td><span class="pill p-m3">MED</span></td>
+              <td>Weekly cycle-count on top-15 A-class items; block negative-balance issues; mandatory QC Hold on returns.</td>
+            </tr>
+            <tr>
+              <td><strong>Single-Vendor Delay</strong><br/><span style="color:var(--muted)">V08 18.5d vs 12d stated</span></td>
+              <td><span class="pill p-m3">MED</span></td>
+              <td>Plan safety stock using <em>observed</em> P80 lead time; pre-qualify backup vendor for catalysts &amp; solvents.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <h2>4. Governance Principles &amp; Pilot KPIs</h2>
+        <div class="box" style="margin-bottom: 10px;">
+          <h3>Architectural Non-Negotiables</h3>
+          <ul>
+            <li><strong>AI Parses, Code Decides:</strong> Groq LLM extracts messy text into JSON (<code>temp=0</code>); all stock math, density conversion, and PO netting run in deterministic code.</li>
+            <li><strong>Append-Only Ledger:</strong> Never overwrite stock numbers; every issue, return, GRN, and count adjustment writes an immutable audit row.</li>
+            <li><strong>Low-Cost Stack:</strong> Supabase + Python/Next.js + Groq API keeps total software run-rate under <strong>₹10,000/month</strong> while scaling to 5,000+ SKUs.</li>
+          </ul>
+        </div>
+        <div class="kpi-strip">
+          <div class="kpi"><div class="k-lbl">Request-to-Decision</div><div class="k-val">&lt; 15 min</div></div>
+          <div class="kpi"><div class="k-lbl">On-Time Lab Supply</div><div class="k-val">&gt; 95%</div></div>
+          <div class="kpi"><div class="k-lbl">Expired Write-Offs</div><div class="k-val">-70%</div></div>
+          <div class="kpi"><div class="k-lbl">Emergency POs</div><div class="k-val">&lt; 5%</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

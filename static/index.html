@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NuSynthTech — Lab Inventory & Purchase Command Center</title>
+<style>
+  :root {
+    --bg: #f6f8fb; --card: #ffffff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b;
+    --primary: #0f766e; --primary-dark: #115e59; --danger: #dc2626; --danger-bg: #fef2f2;
+    --warn: #d97706; --warn-bg: #fffbeb; --ok: #15803d; --ok-bg: #f0fdf4; --info: #1d4ed8; --info-bg: #eff6ff;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
+  header { background: #0f172a; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+  header .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+  .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .pill-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+  .pill-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+  .pill-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+  .pill-info { background: var(--info-bg); color: var(--info); border: 1px solid #bfdbfe; }
+  nav { background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; gap: 6px; overflow-x: auto; }
+  nav button { background: none; border: none; padding: 13px 16px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  nav button.active { color: var(--primary); border-bottom-color: var(--primary); }
+  main { max-width: 1280px; margin: 20px auto; padding: 0 20px 40px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .kpi .label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+  .kpi .val { font-size: 26px; font-weight: 800; margin: 6px 0 4px; }
+  .kpi .note { font-size: 12px; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+  .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 9px 10px; background: #f8fafc; border-bottom: 1px solid var(--border); color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+  td { padding: 9px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+  tr:hover td { background: #f8fafc; }
+  .btn { padding: 7px 12px; border-radius: 6px; border: none; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: #f8fafc; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-sm { padding: 5px 9px; font-size: 11px; }
+  input, textarea, select { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: #fff; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .hidden { display: none; }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: #0f172a; color: #fff; padding: 12px 18px; border-radius: 8px; font-size: 13px; font-weight: 500; box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 99; }
+  .scroll { overflow-x: auto; }
+  .alert-bar { background: var(--danger-bg); border: 1px solid #fecaca; color: #991b1b; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>NuSynthTech — Lab Inventory & Purchase Command Center</h1>
+    <div class="sub">Reference Date: <strong>01-Dec-2026</strong> &nbsp;|&nbsp; Business-First Decision System (Levels 1–4)</div>
+  </div>
+  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    <select id="role-select" onchange="onRoleChange()" style="width:auto;padding:5px 10px;font-size:12px;background:#1e293b;color:#fff;border-color:#334155;">
+      <option value="Approver">Role: Approver (All Access)</option>
+      <option value="Stores - Manju">Role: Stores (Issue & GRN)</option>
+      <option value="Purchasing">Role: Purchasing (POs & Quotes)</option>
+      <option value="Scientist">Role: Scientist (Requests)</option>
+    </select>
+    <span class="pill pill-ok">Groq AI Ready</span>
+    <button class="btn btn-outline btn-sm" onclick="resetDemo()">Reset Demo State</button>
+  </div>
+</header>
+
+<nav>
+  <button id="nav-action" class="active" onclick="showTab('action', this)">1. Executive Action Center</button>
+  <button id="nav-intake" onclick="showTab('intake', this)">2. WhatsApp Intake (Groq AI)</button>
+  <button id="nav-pos" onclick="showTab('pos', this)">3. POs & Approvals</button>
+  <button id="nav-inventory" onclick="showTab('inventory', this)">4. Live Inventory & Audit</button>
+  <button id="nav-quotes" onclick="showTab('quotes', this)">5. Vendor Quotes & Simulator</button>
+</nav>
+
+<main>
+  <!-- TAB 1: ACTION CENTER -->
+  <section id="tab-action">
+    <div class="alert-bar">
+      <strong>Safety & Supply Alerts (01-Dec-2026):</strong> 4 expired opening lots quarantined (<code>SOL-006</code> THF peroxide former, <code>REA-008</code> NaBH4, <code>REA-013</code> Pd/C 10%, <code>REA-020</code> Hydrazine — <strong>₹75,592</strong>). <code>PO-26-067</code> (Acetone) is <strong>14 days overdue</strong>. <code>V08 Vedant</code> actual lead time is <strong>18.5 days</strong> (Pd/C needed 03-Dec will miss deadline).
+    </div>
+    <div class="kpi-grid" id="kpi-grid"></div>
+    <div class="card">
+      <h2>Project Readiness Snapshot (RD-101 to RD-104) <span style="font-size:12px;font-weight:400;color:var(--muted)">Material coverage by R&D project</span></h2>
+      <div class="scroll"><table id="project-readiness-table"></table></div>
+    </div>
+    <div class="card">
+      <h2>Immediate Procurement Queue (Draft POs Ready for 1-Click Approval)</h2>
+      <div class="scroll"><table id="action-po-table"></table></div>
+    </div>
+    <div class="card">
+      <h2>Overdue Open POs (Escalate or Receive GRN)</h2>
+      <div class="scroll"><table id="action-open-table"></table></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: WHATSAPP INTAKE (GROQ AI) -->
+  <section id="tab-intake" class="hidden">
+    <div class="card">
+      <h2>Paste WhatsApp Lab Request → Groq AI Parse → Live Stock Check → Issue or Draft PO</h2>
+      <div class="form-row">
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);">Requester Name</label>
+          <input id="wa-requester" value="Anitha" />
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);">Groq API Key (optional — uses deterministic fallback if blank)</label>
+          <input id="wa-groq-key" type="password" placeholder="gsk_... (live llama-3.3-70b-versatile, temp=0)" />
+        </div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label style="font-size:12px;font-weight:600;color:var(--muted);">WhatsApp Message</label>
+        <textarea id="wa-msg" rows="2">Need 2L DCM for RD-101 tomorrow morning pls</textarea>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+        <button class="btn btn-primary" onclick="parseWhatsApp()">Parse & Check Stock</button>
+        <button class="btn btn-outline btn-sm" onclick="setSample('Rohit','Need 2 tins acetone urgent')">Sample: 2 Tins Acetone (Ambiguous + No Project)</button>
+        <button class="btn btn-outline btn-sm" onclick="setSample('Anitha','Pd/C 10% - 50 g needed for hydrogenation RD-101 on 3rd Dec')">Sample: Expired Pd/C</button>
+        <button class="btn btn-outline btn-sm" onclick="setSample('Farhan','Ek 25 kg bag silica gel chahiye RD-102 ke liye, Monday tak')">Sample: Hinglish Silica</button>
+        <button class="btn btn-outline btn-sm" onclick="setSample('Rohit','Thionyl chloride 1 L, RD-103, by 2 Dec')">Sample: In-Stock Issue</button>
+      </div>
+      <div id="wa-result"></div>
+    </div>
+
+    <div class="card">
+      <h2>All 15 Historical Lab Requests (Parsed & Stock-Checked)</h2>
+      <div class="scroll"><table id="all-requests-table"></table></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: POs & APPROVALS -->
+  <section id="tab-pos" class="hidden">
+    <div class="card">
+      <h2>Draft Purchase Orders (Pending Approval)</h2>
+      <div class="scroll"><table id="draft-po-table"></table></div>
+    </div>
+    <div class="card">
+      <h2>Open / Approved Purchase Orders (Click "Receive GRN" when material arrives)</h2>
+      <div class="scroll"><table id="open-po-table"></table></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: LIVE INVENTORY & AUDIT -->
+  <section id="tab-inventory" class="hidden">
+    <div class="card">
+      <h2>Live Transaction Log (Issues & GRNs from this App)</h2>
+      <div class="scroll"><table id="live-txns-table"></table></div>
+    </div>
+    <div class="card">
+      <h2>
+        <span>Master Stock Position (55 Catalog Items)</span>
+        <input id="inv-search" placeholder="Search item code or name..." style="width:240px;" oninput="renderInventory()" />
+      </h2>
+      <div class="scroll"><table id="inv-table"></table></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: VENDOR QUOTES -->
+  <section id="tab-quotes" class="hidden">
+    <div class="card">
+      <h2>Interactive Quote Cost Simulator ("What-If" Order Outlay)</h2>
+      <div class="form-row" style="grid-template-columns: 2fr 1fr; max-width: 680px;">
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);">Select Quoted Material</label>
+          <select id="sim-item" onchange="renderQuoteSim()"></select>
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--muted);">Required Quantity (Stock Unit)</label>
+          <input id="sim-qty" type="number" min="1" value="50" oninput="renderQuoteSim()" />
+        </div>
+      </div>
+      <div class="scroll"><table id="sim-table"></table></div>
+    </div>
+    <div class="card">
+      <h2>Normalized Vendor Quotes Comparison (Rs / Stock Unit, Ex-GST & Landed Cost)</h2>
+      <div class="scroll"><table id="quotes-table"></table></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+let STATE = null;
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function setSample(req, msg) {
+  document.getElementById('wa-requester').value = req;
+  document.getElementById('wa-msg').value = msg;
+}
+
+async function loadState() {
+  const r = await fetch('/api/state');
+  STATE = await r.json();
+  renderAll();
+}
+
+function onRoleChange() {
+  const role = document.getElementById('role-select').value;
+  toast(`Switched view to: ${role}`);
+  if (role.startsWith('Stores')) showTab('intake', document.getElementById('nav-intake'));
+  else if (role === 'Purchasing') showTab('pos', document.getElementById('nav-pos'));
+  else if (role === 'Scientist') showTab('intake', document.getElementById('nav-intake'));
+  else showTab('action', document.getElementById('nav-action'));
+}
+
+function renderAll() {
+  renderKPIs();
+  renderProjectReadiness();
+  renderPOs();
+  renderRequests();
+  renderInventory();
+  renderQuotes();
+  initQuoteSim();
+}
+
+function renderKPIs() {
+  const inv = STATE.inventory;
+  const expired = inv.filter(x => x.Expired_Flag === 'EXPIRED').length;
+  const belowRL = inv.filter(x => x.Effective_SOH < x.Reorder_Level).length;
+  const openOverdue = STATE.open_pos.filter(p => p.status !== 'CLOSED' && p.days_overdue > 0).length;
+  const draftTotal = STATE.draft_pos.filter(p => p.status === 'DRAFT').reduce((s, p) => s + p.total_ex_gst, 0);
+
+  document.getElementById('kpi-grid').innerHTML = `
+    <div class="kpi" style="cursor:pointer" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><div class="label">Expired Lots Quarantined</div><div class="val" style="color:var(--danger)">${expired}</div><div class="note">₹75,592 at risk · Click to view</div></div>
+    <div class="kpi" style="cursor:pointer" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><div class="label">Items Below Reorder Level</div><div class="val" style="color:var(--warn)">${belowRL}</div><div class="note">Net of Open POs · Click to view</div></div>
+    <div class="kpi" style="cursor:pointer" onclick="showTab('pos', document.getElementById('nav-pos'))"><div class="label">Overdue Open POs</div><div class="val" style="color:var(--danger)">${openOverdue}</div><div class="note">Max 14d late · Click to receive</div></div>
+    <div class="kpi" style="cursor:pointer" onclick="showTab('pos', document.getElementById('nav-pos'))"><div class="label">Pending Draft PO Spend</div><div class="val" style="color:var(--primary)">₹${draftTotal.toLocaleString('en-IN')}</div><div class="note">Ex-GST · Click to approve</div></div>
+  `;
+}
+
+function renderProjectReadiness() {
+  const projects = ['RD-101', 'RD-102', 'RD-103', 'RD-104'];
+  const rows = projects.map(proj => {
+    const reqs = STATE.requests.filter(r => r.project === proj && r.status === 'ACTIVE');
+    const shortages = reqs.filter(r => r.can_fulfill_now === 'NO (SHORTAGE)');
+    const ready = reqs.filter(r => r.can_fulfill_now === 'YES');
+    const itemsStr = reqs.length ? reqs.map(r => `<code>${r.item_code}</code> (${r.qty_stock_unit} ${r.stock_unit})`).join(', ') : '<span style="color:var(--muted)">No active requests</span>';
+    const badge = shortages.length
+      ? `<span class="pill pill-danger">AT RISK (${shortages.length} shortage)</span>`
+      : reqs.length ? `<span class="pill pill-ok">READY (${ready.length}/${reqs.length} covered)</span>` : `<span class="pill pill-info">IDLE</span>`;
+    return `<tr><td><strong>${proj}</strong></td><td>${reqs.length}</td><td>${itemsStr}</td><td>${badge}</td></tr>`;
+  }).join('');
+  document.getElementById('project-readiness-table').innerHTML = `<thead><tr><th>Project</th><th>Active Lines</th><th>Requested Materials</th><th>Readiness Status</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+function renderPOs() {
+  const drafts = STATE.draft_pos.filter(p => p.status === 'DRAFT');
+  const dHtml = `<thead><tr><th>PO Draft</th><th>Vendor</th><th>Item</th><th>Qty</th><th>Rate</th><th>Total (ex-GST)</th><th>Exp. Date</th><th>Reason</th><th>Action</th></tr></thead><tbody>` +
+    (drafts.length ? drafts.map(p => `<tr>
+      <td><strong>${p.po_id}</strong></td>
+      <td>${p.vendor_name} <span class="pill pill-info">${p.vendor_code}</span></td>
+      <td><code>${p.item_code}</code> ${p.item_name}</td>
+      <td>${p.qty} ${p.unit}</td>
+      <td>₹${p.rate_ex_gst}</td>
+      <td><strong>₹${p.total_ex_gst.toLocaleString('en-IN')}</strong></td>
+      <td>${p.expected_date}</td>
+      <td style="font-size:12px;color:var(--muted)">${p.reason}</td>
+      <td><button class="btn btn-primary btn-sm" onclick="approvePO('${p.po_id}')">Approve PO</button></td>
+    </tr>`).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--muted)">All Draft POs Approved!</td></tr>') + '</tbody>';
+  document.getElementById('action-po-table').innerHTML = dHtml;
+  document.getElementById('draft-po-table').innerHTML = dHtml;
+
+  const oHtml = `<thead><tr><th>PO No</th><th>Vendor</th><th>Item</th><th>Ordered</th><th>Pending</th><th>Expected</th><th>Status</th><th>Receive GRN (Full / Partial / QC Hold)</th></tr></thead><tbody>` +
+    STATE.open_pos.map(p => `<tr>
+      <td><strong>${p.po_id}</strong></td>
+      <td>${p.vendor_name}</td>
+      <td><code>${p.item_code}</code> ${p.item_name}</td>
+      <td>${p.qty} ${p.unit}</td>
+      <td><strong>${p.pending_qty} ${p.unit}</strong></td>
+      <td>${p.expected_date} ${p.days_overdue > 0 && p.status !== 'CLOSED' ? `<span class="pill pill-danger">${p.days_overdue}d late</span>` : ''}</td>
+      <td><span class="pill ${p.status==='CLOSED'?'pill-ok':'pill-warn'}">${p.status}</span></td>
+      <td>${p.status !== 'CLOSED' ? `<div style="display:flex;gap:4px;align-items:center;">
+        <input id="grn-qty-${p.po_id}" type="number" step="any" min="0.1" max="${p.pending_qty}" value="${p.pending_qty}" style="width:68px;padding:4px 6px;font-size:12px;" />
+        <button class="btn btn-primary btn-sm" onclick="receiveGRN('${p.po_id}', false)">Receive</button>
+        <button class="btn btn-outline btn-sm" title="Increases Book SOH only; keeps lot on QC Hold" onclick="receiveGRN('${p.po_id}', true)">QC Hold</button>
+      </div>` : 'Done'}</td>
+    </tr>`).join('') + '</tbody>';
+  document.getElementById('action-open-table').innerHTML = oHtml;
+  document.getElementById('open-po-table').innerHTML = oHtml;
+}
+
+function renderRequests() {
+  const html = `<thead><tr><th>#</th><th>From</th><th>Item</th><th>Qty</th><th>Project</th><th>Status</th><th>Stock Check</th><th>Human Check Flag</th></tr></thead><tbody>` +
+    STATE.requests.map(r => `<tr>
+      <td>${r.msg_id}</td>
+      <td>${r.requester}</td>
+      <td><code>${r.item_code}</code> ${r.item_name}</td>
+      <td>${r.qty_stock_unit ?? '—'} ${r.stock_unit || ''}</td>
+      <td>${r.project || '—'}</td>
+      <td><span class="pill ${r.status==='ACTIVE'?'pill-info':r.status==='CANCELLED'||r.status==='DUPLICATE'?'pill-warn':'pill-danger'}">${r.status}</span></td>
+      <td><span class="pill ${r.can_fulfill_now==='YES'?'pill-ok':r.can_fulfill_now==='NO (SHORTAGE)'?'pill-danger':'pill-warn'}">${r.can_fulfill_now}</span></td>
+      <td style="font-size:12px;color:var(--muted)">${r.human_check || '—'}</td>
+    </tr>`).join('') + '</tbody>';
+  document.getElementById('all-requests-table').innerHTML = html;
+}
+
+function renderInventory() {
+  const q = (document.getElementById('inv-search')?.value || '').toLowerCase();
+  const rows = STATE.inventory.filter(x => x['Item Code'].toLowerCase().includes(q) || x['Item Name'].toLowerCase().includes(q));
+  document.getElementById('inv-table').innerHTML = `<thead><tr><th>Code</th><th>Item Name</th><th>Unit</th><th>Usable SOH</th><th>Open PO</th><th>Effective SOH</th><th>Reorder Lvl</th><th>Status</th></tr></thead><tbody>` +
+    rows.map(x => {
+      const low = x.Effective_SOH < x.Reorder_Level;
+      const badge = x.Expired_Flag === 'EXPIRED' ? '<span class="pill pill-danger">EXPIRED</span>' :
+                    low ? '<span class="pill pill-warn">BELOW RL</span>' : '<span class="pill pill-ok">OK</span>';
+      return `<tr>
+        <td><code>${x['Item Code']}</code></td>
+        <td>${x['Item Name']}</td>
+        <td>${x.Unit}</td>
+        <td><strong>${x.Usable_SOH}</strong></td>
+        <td>${x.Open_PO_Qty}</td>
+        <td>${x.Effective_SOH}</td>
+        <td>${x.Reorder_Level}</td>
+        <td>${badge}</td>
+      </tr>`;
+    }).join('') + '</tbody>';
+
+  const txns = STATE.live_txns;
+  document.getElementById('live-txns-table').innerHTML = `<thead><tr><th>Txn ID</th><th>Time</th><th>Type</th><th>Item</th><th>Qty</th><th>Project / Ref</th><th>By</th></tr></thead><tbody>` +
+    (txns.length ? txns.map(t => `<tr>
+      <td><code>${t.txn_id}</code></td><td>${t.time}</td>
+      <td><span class="pill ${t.type==='GRN'?'pill-ok':'pill-info'}">${t.type}</span></td>
+      <td><code>${t.item_code}</code> ${t.item_name}</td>
+      <td><strong>${t.qty > 0 ? '+' : ''}${t.qty} ${t.unit}</strong></td>
+      <td>${t.project}</td><td>${t.by}</td>
+    </tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">No live transactions yet — issue material or receive a GRN to see real-time updates!</td></tr>') + '</tbody>';
+}
+
+function renderQuotes() {
+  document.getElementById('quotes-table').innerHTML = `<thead><tr><th>Item</th><th>Quote</th><th>Vendor</th><th>Raw Quote</th><th>Rate (ex-GST)</th><th>Landed (Std)</th><th>vs Last Price</th><th>MOQ & Pack</th><th>Payment</th></tr></thead><tbody>` +
+    STATE.quotes.map(q => `<tr>
+      <td><code>${q['Item Code']}</code> ${q['Item Name']}</td>
+      <td><strong>${q.Quote}</strong></td>
+      <td>${q.Vendor}</td>
+      <td style="font-size:12px">${q['Raw Quote']}</td>
+      <td><strong>₹${q.Rate_Ex_GST}</strong>/${q['Stock Unit']}</td>
+      <td>₹${q.Landed_Ex_GST_StdOrder}</td>
+      <td><span class="pill ${q.Vs_Last_Price_Pct < 0 ? 'pill-ok' : 'pill-warn'}">${q.Vs_Last_Price_Pct > 0 ? '+' : ''}${q.Vs_Last_Price_Pct}%</span></td>
+      <td style="font-size:12px">${q.MOQ_Pack}</td>
+      <td style="font-size:12px">${q.Payment}</td>
+    </tr>`).join('') + '</tbody>';
+}
+
+let LAST_PARSED = [];
+
+async function parseWhatsApp() {
+  const message = document.getElementById('wa-msg').value;
+  const requester = document.getElementById('wa-requester').value;
+  const groq_api_key = document.getElementById('wa-groq-key').value;
+  const r = await fetch('/api/parse_whatsapp', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ message, requester, groq_api_key })
+  });
+  const data = await r.json();
+  LAST_PARSED = data.requests || [];
+  renderParsedCards(data.engine);
+}
+
+function renderParsedCards(engineName) {
+  const rows = LAST_PARSED.map((req, idx) => {
+    const qty = req.qty_stock_unit;
+    const usable = req.usable_soh;
+    const hasQty = qty !== null && qty !== '' && !isNaN(parseFloat(qty)) && parseFloat(qty) > 0;
+    const hasProj = req.project && req.project !== '';
+    const isCatalog = req.item_code && req.item_code !== 'OFF-CATALOG';
+    const enoughStock = isCatalog && hasQty && usable !== null && usable >= parseFloat(qty);
+
+    const packHtml = (req.pack_info && req.pack_info.ambiguous) ? `
+      <div style="margin-top:8px;padding:8px 10px;background:var(--warn-bg);border:1px solid #fde68a;border-radius:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:12px;font-weight:600;color:var(--warn);">Resolve '${req.pack_info.count} ${req.pack_info.container}':</span>
+        ${req.pack_info.options.map(opt => `<button class="btn btn-outline btn-sm" onclick="applyPack(${idx}, ${opt})">${opt} ${req.stock_unit}/${req.pack_info.container.replace(/s$/,'')} (= ${opt * req.pack_info.count} ${req.stock_unit})</button>`).join('')}
+      </div>` : '';
+
+    return `
+    <div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-top:10px;background:#f8fafc;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
+        <div style="flex:1;min-width:260px;">
+          <strong><code>${req.item_code}</code> ${req.item_name}</strong>
+          ${req.expired_flag === 'EXPIRED' ? '<span class="pill pill-danger">EXPIRED LOT (0 USABLE)</span>' : ''}
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">Live Usable SOH: <strong>${usable ?? 'N/A'} ${req.stock_unit || ''}</strong> | Flags: ${req.human_check || 'None'}</div>
+          ${packHtml}
+          <div style="display:grid;grid-template-columns:140px 160px;gap:10px;margin-top:10px;">
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--muted);">Confirm Qty (${req.stock_unit || 'unit'})</label>
+              <input type="number" step="0.1" value="${hasQty ? qty : ''}" placeholder="Enter qty" style="${!hasQty ? 'border-color:var(--warn);background:var(--warn-bg);' : ''}" onchange="setParsedField(${idx}, 'qty_stock_unit', parseFloat(this.value))" />
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--muted);">Confirm Project *</label>
+              <select style="${!hasProj ? 'border-color:var(--warn);background:var(--warn-bg);' : ''}" onchange="setParsedField(${idx}, 'project', this.value)">
+                <option value="">-- Select Project --</option>
+                ${['RD-101','RD-102','RD-103','RD-104','LAB-OVERHEAD'].map(p => `<option value="${p}" ${req.project===p?'selected':''}>${p}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
+          ${!isCatalog ? `<span class="pill pill-danger">Off-Catalog (Add to Master)</span>` :
+            !hasQty ? `<span class="pill pill-warn">Select Pack / Enter Qty</span>` :
+            !hasProj ? `<span class="pill pill-warn">Select Project to Issue</span>` :
+            enoughStock ? `<button class="btn btn-primary btn-sm" onclick="issueMaterial('${req.item_code}', ${parseFloat(qty)}, '${req.project}', '${req.requester}')">Issue ${qty} ${req.stock_unit} Now</button>` :
+            `<span class="pill pill-danger">Shortage (${usable} < ${qty})</span>
+             <button class="btn btn-danger btn-sm" onclick="draftPOFromReq('${req.item_code}', ${parseFloat(qty)}, '${req.requester}', '${req.project}')">Draft PO for Shortage</button>`}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('wa-result').innerHTML = `<div style="font-size:12px;color:var(--muted)">Engine: <strong>${engineName || 'Active'}</strong></div>` + rows;
+}
+
+function applyPack(idx, sizePerContainer) {
+  const req = LAST_PARSED[idx];
+  req.qty_stock_unit = +(req.pack_info.count * sizePerContainer).toFixed(3);
+  req.pack_info.ambiguous = false;
+  req.human_check = `Resolved: ${req.pack_info.count} ${req.pack_info.container} × ${sizePerContainer} ${req.stock_unit} = ${req.qty_stock_unit} ${req.stock_unit}`;
+  renderParsedCards();
+}
+
+function setParsedField(idx, field, val) {
+  LAST_PARSED[idx][field] = isNaN(val) && field === 'qty_stock_unit' ? null : val;
+  renderParsedCards();
+}
+
+async function draftPOFromReq(item_code, req_qty, requester, project) {
+  const r = await fetch('/api/draft_po', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ item_code, reason: `Shortage for ${requester} (${project}): requested ${req_qty}` })
+  });
+  const res = await r.json();
+  if (res.error) return toast('Error: ' + res.error);
+  STATE = res.state;
+  renderAll();
+  toast(`Drafted ${res.po_id} for ${item_code} — visible in POs & Approvals!`);
+}
+
+async function issueMaterial(item_code, qty, project, requester) {
+  const r = await fetch('/api/issue', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ item_code, qty, project, requester })
+  });
+  const res = await r.json();
+  if (res.error) return toast('Error: ' + res.error);
+  STATE = res.state;
+  renderAll();
+  toast(`Issued ${qty} of ${item_code} (${res.txn_id})` + (res.auto_po ? ` — Auto-drafted ${res.auto_po.po_id}!` : ''));
+}
+
+function initQuoteSim() {
+  const sel = document.getElementById('sim-item');
+  if (!sel || sel.options.length > 0) { renderQuoteSim(); return; }
+  const items = [...new Set(STATE.quotes.map(q => q.item_code))];
+  sel.innerHTML = items.map(code => {
+    const q = STATE.quotes.find(x => x.item_code === code);
+    return `<option value="${code}">${code} — ${q.item_name} (${q.stock_unit})</option>`;
+  }).join('');
+  renderQuoteSim();
+}
+
+function renderQuoteSim() {
+  const sel = document.getElementById('sim-item');
+  if (!sel || !sel.value) return;
+  const code = sel.value;
+  const qty = Math.max(1, parseFloat(document.getElementById('sim-qty').value) || 1);
+  const rows = STATE.quotes.filter(q => q.item_code === code).map(q => {
+    const rateEx = parseFloat(q.norm_rate_ex_gst) || 0;
+    const matEx = +(rateEx * qty).toFixed(2);
+    const gst = +(matEx * 0.18).toFixed(2);
+    const total = +(matEx + gst).toFixed(2);
+    const masterRate = parseFloat(q.master_last_price) || 0;
+    const vsMaster = masterRate ? +((rateEx - masterRate) / masterRate * 100).toFixed(1) : 0;
+    return `<tr>
+      <td><strong>${q.vendor}</strong> (${q.quote_id})</td>
+      <td>${q.pack_or_basis}</td>
+      <td>₹${rateEx.toFixed(2)} / ${q.stock_unit}</td>
+      <td>₹${matEx.toLocaleString('en-IN')}</td>
+      <td>₹${gst.toLocaleString('en-IN')}</td>
+      <td><strong>₹${total.toLocaleString('en-IN')}</strong></td>
+      <td><span class="pill ${vsMaster <= 0 ? 'pill-ok' : 'pill-warn'}">${vsMaster > 0 ? '+' : ''}${vsMaster}% vs Master</span></td>
+      <td style="font-size:12px;color:var(--muted)">${q.freight_terms || 'Check freight'}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('sim-table').innerHTML = `<thead><tr><th>Vendor</th><th>Pack / Basis</th><th>Norm. Rate (ex-GST)</th><th>Material (${qty})</th><th>18% GST</th><th>Est. Cash Outlay</th><th>vs Last Price</th><th>Freight / Terms</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+async function approvePO(po_id) {
+  const actor = document.getElementById('role-select')?.value || 'Approver';
+  const r = await fetch('/api/approve_po', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ po_id, actor })
+  });
+  const res = await r.json();
+  if (res.error) return toast('Error: ' + res.error);
+  STATE = res.state;
+  renderAll();
+  toast(`Approved ${po_id} -> Issued as ${res.po_no}!`);
+}
+
+async function receiveGRN(po_id, hold = false) {
+  const actor = document.getElementById('role-select')?.value || 'Stores - Manju';
+  const inputEl = document.getElementById('grn-qty-' + po_id);
+  const recv_qty = inputEl ? parseFloat(inputEl.value) : null;
+  const r = await fetch('/api/receive_grn', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ po_id, recv_qty, hold, actor })
+  });
+  const res = await r.json();
+  if (res.error) return toast('Error: ' + res.error);
+  STATE = res.state;
+  renderAll();
+  toast(`Received ${res.recv} on ${po_id} (${res.txn_id})${hold ? ' — placed on QC HOLD (Book↑, Usable unchanged)' : ' — Stock updated!'}`);
+}
+
+async function resetDemo() {
+  const r = await fetch('/api/reset', { method: 'POST' });
+  const res = await r.json();
+  STATE = res.state;
+  renderAll();
+  toast('Demo state reset to 01-Dec-2026 baseline.');
+}
+
+loadState();
+</script>
+</body>
+</html>

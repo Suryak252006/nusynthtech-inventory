@@ -1,0 +1,20 @@
+msg_id,time,requester,item_code,item_name,qty_stock_unit,stock_unit,project,needed_by,status,human_check,usable_soh,can_fulfill_now
+1,28-Nov 09:12,Anitha,SOL-001,Dichloromethane,2.0,L,RD-101,2026-11-29,ACTIVE,Past needed-by date (29-Nov); verify if already issued,29.5,YES
+1,28-Nov 09:12,Anitha,REA-001,Potassium carbonate,0.5,kg,RD-101,2026-11-29,ACTIVE,Past needed-by date (29-Nov); converted 500 g -> 0.5 kg,10.9,YES
+2,28-Nov 09:40,Rohit,SOL-006,Tetrahydrofuran,,L,RD-103,2026-11-28,CANCELLED,Cancelled by Msg #15 (got from Mysuru lab); also '1 bottle' pack size unspecified & THF lot L106 expired,0.0,N/A
+3,28-Nov 10:05,Farhan,UNCAT-CELITE,Celite 545 (Off-Catalog),5.0,kg,RD-102,,NEEDS_CLARIFICATION,Off-catalog item (only 2.5 kg cash-purchase SOH); add to Item Master & raise PO for 2.5+ kg,,OFF-CATALOG
+4,28-Nov 11:30,Kavya,CON-001,"Nitrile gloves (M), box of 100",2.0,box,,,ACTIVE,Missing Project code & needed-by date,10.0,YES
+4,28-Nov 11:30,Kavya,CON-002,"Nitrile gloves (L), box of 100",1.0,box,,,ACTIVE,Missing Project code & needed-by date,7.0,YES
+5,28-Nov 14:22,Sneha,SOL-002,Methanol,,L,RD-104,,NEEDS_CLARIFICATION,Ambiguous 'Same as last week' — Sneha has 0 RD-104 MeOH/EA issues in prior week; confirm exact qty,37.5,N/A
+5,28-Nov 14:22,Sneha,SOL-004,Ethyl acetate,,L,RD-104,,NEEDS_CLARIFICATION,Ambiguous 'Same as last week' — Sneha has 0 RD-104 MeOH/EA issues in prior week; confirm exact qty,51.0,N/A
+6,28-Nov 16:01,Farhan,REA-018,Silica gel 60-120 mesh,25.0,kg,RD-102,2026-11-30,ACTIVE,Hinglish parsed; SOH is -3.0 kg (disputed T00988 26 kg) — verify physical stock before issuing/ordering,-3.0,NO (SHORTAGE)
+7,29-Nov 08:55,Anitha,REA-013,Palladium on carbon 10%,50.0,g,RD-101,2026-12-03,ACTIVE,CRITICAL: Only lot L128 expired 05-Nov (0 g usable); V08 actual lead time is 18.5d — cannot meet 3-Dec!,0.0,NO (SHORTAGE)
+8,29-Nov 09:10,Rohit,SOL-001,Dichloromethane,2.0,L,RD-101,2026-11-29,DUPLICATE,Duplicate of Msg #1 (Anitha's RD-101 request: 2 L DCM/MDC),29.5,N/A
+8,29-Nov 09:10,Rohit,REA-001,Potassium carbonate,0.5,kg,RD-101,2026-11-29,DUPLICATE,Duplicate of Msg #1 (Anitha's RD-101 request: 0.5 kg K2CO3),10.9,N/A
+9,29-Nov 10:45,Kavya,SOL-009,Acetonitrile (HPLC),4.0,L,,,ACTIVE,Missing Project code & needed-by date,15.0,YES
+10,29-Nov 12:30,Rohit,REA-010,Thionyl chloride,1.0,L,RD-103,2026-12-02,ACTIVE,,5.3,YES
+11,29-Nov 15:15,Sneha,CON-003,"TLC plates silica F254, pack of 20",2.0,pack,,,ACTIVE,STOCK DISCREPANCY: Lab says 'TLC plates over' but Book SOH = 4 packs! Physical count needed; order 10 packs (Reorder Qty),4.0,YES
+12,30-Nov 09:05,Kavya,UNCAT-CDCL3,CDCl3 (Off-Catalog),,g,,,NEEDS_CLARIFICATION,Off-catalog item (40 g cash-purchase SOH); '10 g ampoules' missing count of ampoules & Project code,,OFF-CATALOG
+13,30-Nov 10:20,Sneha,SOL-005,Toluene,20.0,L,RD-104,2026-12-10,ACTIVE,Confirm 'next Thursday' = 10-Dec (or 3-Dec); 20 L issue will drop SOH below 20 L Reorder Level,43.058,YES
+14,30-Nov 11:48,Farhan,REA-020,Hydrazine hydrate 80%,0.5,L,RD-102,,ACTIVE,CRITICAL: Only lot L135 expired 20-Nov (0 L usable); converted 500 mL -> 0.5 L; awaiting PO delivery,0.0,NO (SHORTAGE)
+15,30-Nov 17:30,Rohit,SOL-006,Tetrahydrofuran,0.0,L,RD-103,,CANCELLED,Cancellation notice for Msg #2,0.0,N/A

@@ -1,0 +1,6 @@
+Vendor Code,Vendor Name,Stated Lead Time (days),Payment Terms,Min Order Value (Rs),Items,Subtotal_Ex_GST,Total_Incl_GST,Expected_Delivery,Meets_MOV,MOV_Shortfall
+V02,Deccan Lab Supplies,4,15 days,5000,1,4500.0,5310.0,2026-12-05,False,500.0
+V03,Rasayan Industrial Chemicals,7,30 days,15000,1,1900.0,2242.0,2026-12-08,False,13100.0
+V07,Labmart India,2,Advance,0,2,14400.0,16992.0,2026-12-03,True,0.0
+V08,Vedant Specialty Chem,12,Advance,20000,1,85000.0,100300.0,2026-12-13,True,0.0
+V10,Prime Reagents LLP,6,30 days,8000,2,11850.0,13983.0,2026-12-07,True,0.0

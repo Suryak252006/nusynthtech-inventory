@@ -1,0 +1,17 @@
+Item Code,Item Name,Stock Unit,Quote,Vendor,Raw Quote,Rate_Ex_GST,Rate_Incl_GST,Landed_Ex_GST_StdOrder,Last_Price_Ex_GST,Vs_Last_Price_Pct,MOQ_Pack,Lead_Time_Days,Payment
+REA-001,Potassium carbonate,kg,Q4,Rasayan Industrial Chemicals,Rs 4625/25 kg (ex-GST),185.0,218.3,185.0,180.0,2.8,25 kg bag | 25 kg (1 bag),8,30 days credit
+REA-002,Sodium hydroxide pellets,kg,Q4,Rasayan Industrial Chemicals,Rs 3050/25 kg (ex-GST),122.0,143.96,122.0,120.0,1.7,25 kg bag | 25 kg (1 bag),8,30 days credit
+REA-006,Sodium sulphate anhydrous,kg,Q4,Rasayan Industrial Chemicals,Rs 2375/25 kg (ex-GST),95.0,112.1,95.0,90.0,5.6,25 kg bag | 25 kg (1 bag),8,30 days credit
+SOL-001,Dichloromethane,L,Q2,Omkar Solvents Pvt Ltd,Rs 95/1 kg (incl-GST),107.08,126.35,119.58,112.0,-4.4,200 L drum | 200 L (1 drum),7,30 days credit
+SOL-001,Dichloromethane,L,Q1,Sai Chem Traders,Rs 118/1 L (ex-GST),118.0,139.24,130.0,112.0,5.4,2.5 L bottle | None (MOV 10k),3,100% Advance
+SOL-001,Dichloromethane,L,Q3,Labmart India,Rs 410/2.5 L (incl-GST),138.98,164.0,138.98,112.0,24.1,2.5 L bottle | None (free >2k),1,Advance
+SOL-002,Methanol,L,Q2,Omkar Solvents Pvt Ltd,Rs 68/1 kg (incl-GST),45.64,53.86,58.14,80.0,-42.9,200 L drum | 200 L (1 drum),7,30 days credit
+SOL-002,Methanol,L,Q1,Sai Chem Traders,Rs 82/1 L (ex-GST),82.0,96.76,94.0,80.0,2.5,2.5 L bottle | None (MOV 10k),3,100% Advance
+SOL-002,Methanol,L,Q3,Labmart India,Rs 290/2.5 L (incl-GST),98.31,116.0,98.31,80.0,22.9,2.5 L bottle | None (free >2k),1,Advance
+SOL-004,Ethyl acetate,L,Q1,Sai Chem Traders,Rs 105/1 L (ex-GST),105.0,123.9,117.0,102.0,2.9,2.5 L bottle | None (MOV 10k),3,100% Advance
+SOL-004,Ethyl acetate,L,Q3,Labmart India,Rs 350/2.5 L (incl-GST),118.64,140.0,118.64,102.0,16.3,2.5 L bottle | None (free >2k),1,Advance
+SOL-005,Toluene,L,Q2,Omkar Solvents Pvt Ltd,Rs 80/1 kg (incl-GST),58.78,69.36,71.28,92.0,-36.1,200 L drum | 200 L (1 drum),7,30 days credit
+SOL-005,Toluene,L,Q1,Sai Chem Traders,Rs 96/1 L (ex-GST),96.0,113.28,108.0,92.0,4.3,2.5 L bottle | None (MOV 10k),3,100% Advance
+SOL-006,Tetrahydrofuran,L,Q3,Labmart India,Rs 820/2.5 L (incl-GST),277.97,328.0,277.97,320.0,-13.1,2.5 L bottle | None (free >2k),1,Advance
+SOL-008,n-Hexane,L,Q2,Omkar Solvents Pvt Ltd,Rs 74/1 kg (incl-GST),41.33,48.77,53.83,88.0,-53.0,200 L drum | 200 L (1 drum),7,30 days credit
+SOL-009,Acetonitrile (HPLC),L,Q3,Labmart India,Rs 1650/2.5 L (incl-GST),559.32,660.0,559.32,640.0,-12.6,2.5 L bottle | None (free >2k),1,Advance
