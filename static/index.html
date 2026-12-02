@@ -147,13 +147,16 @@
   .activity-time { color: #8190a0; font-size: 8px; white-space: nowrap; }
   .quick-actions { margin: 14px 0 12px; }
   .quick-actions h2 { margin: 0 0 8px; font-size: 13px; }
-  .quick-action-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+  .quick-action-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
   .quick-action { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 7px 10px; border: 1px solid #cfe4da; border-radius: 8px; background: #f8fcf9; color: #253b37; font-size: 10px; font-weight: 600; cursor: pointer; transition: .15s ease; }
   .quick-action:hover { border-color: #93c9af; background: #edf8f1; transform: translateY(-1px); }
   .quick-action span { color: #14825e; font-size: 15px; }
   .detail-drawer { margin-top: 14px; border: 1px solid var(--border); border-radius: 9px; background: #fff; box-shadow: var(--shadow); }
   .detail-drawer summary { padding: 12px 15px; color: #536275; font-size: 11px; font-weight: 700; cursor: pointer; }
   .detail-drawer-content { padding: 0 14px 8px; }
+  .ai-entry > summary { padding: 3px 0; color: var(--primary); font-size: 12px; font-weight: 700; cursor: pointer; }
+  .ai-entry[open] > summary { margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .ai-entry-content h2 { margin: 0 0 12px; font-size: 14px; }
   .section-tabs { display: flex; gap: 5px; margin-bottom: 14px; padding: 4px; border: 1px solid var(--border); border-radius: 9px; background: #edf2f5; }
   .section-tab { display: flex; align-items: center; gap: 7px; padding: 8px 12px; border: 0; border-radius: 6px; background: transparent; color: #617185; font-size: 10px; font-weight: 700; cursor: pointer; }
   .section-tab.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(27,49,66,.1); }
@@ -283,7 +286,6 @@
       <details class="nav-group" open>
         <summary>Operations</summary>
         <button id="nav-intake" class="side-link" data-title="Lab Requests" onclick="showTab('intake', this)"><span class="nav-icon">⚗</span>Lab Requests<span class="nav-badge hidden" id="request-count">0</span></button>
-        <button id="nav-super-intelligence" class="side-link" data-title="Super Intelligence" onclick="openSuperIntelligence()"><span class="nav-icon">✧</span>Super Intelligence</button>
         <button id="nav-projects" class="side-link" data-title="Projects" onclick="showTab('projects', this)"><span class="nav-icon">◇</span>Projects</button>
         <button id="nav-inventory" class="side-link" data-title="Inventory" onclick="showTab('inventory', this)"><span class="nav-icon">▣</span>Inventory<span class="nav-badge hidden" id="inventory-count">0</span></button>
         <button id="nav-pos" class="side-link" data-title="Procurement" onclick="showTab('pos', this)"><span class="nav-icon">▱</span>Procurement<span class="nav-badge hidden" id="procurement-count">0</span></button>
@@ -297,7 +299,7 @@
         <button id="nav-settings" class="side-link" data-title="Settings & Masters" onclick="showTab('settings', this)"><span class="nav-icon">⚙</span>Settings & Masters</button>
       </details>
     </nav>
-    <div class="sidebar-foot"><strong>GROQ AI CONNECTED</strong>Inventory and procurement workspace</div>
+    <div class="sidebar-foot"><strong>SHARED DEMO · NO LOGIN</strong>Role labels are not verified identities.</div>
   </aside>
   <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="toggleSidebar()"></div>
   <div class="workspace">
@@ -307,13 +309,12 @@
       <div class="topbar-actions">
         <label class="global-search"><span class="search-mark" aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Search materials, projects, POs, vendors..." oninput="renderGlobalSearch()" onkeydown="if(event.key==='Enter') globalSearch()" aria-label="Search workspace" /><span id="global-search-results" class="search-results hidden" role="listbox"></span></label>
         <button class="btn btn-outline btn-sm alert-button" title="Review alerts" aria-label="Review alerts" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><span aria-hidden="true">!</span></button>
-        <select id="role-select" onchange="onRoleChange()" aria-label="Current role">
+        <select id="role-select" onchange="onRoleChange()" aria-label="Demo role label (not verified)" title="Demo label only; not a verified identity or approval">
           <option value="Approver">Approver</option>
           <option value="Stores - Manju">Stores</option>
           <option value="Purchasing">Purchasing</option>
           <option value="Scientist">Scientist</option>
         </select>
-        <button class="btn btn-outline btn-sm reset-button" onclick="resetDemo()">Reset</button>
       </div>
     </header>
 
@@ -321,15 +322,15 @@
   <!-- TAB 1: ACTION CENTER -->
   <section id="tab-action">
     <div class="page-heading">
-      <div><p class="eyebrow">Workspace / Overview</p><h1>Good afternoon, Gopi</h1><p>Here’s your R&D operations snapshot for Dec 1, 2026.</p></div>
-      <div class="heading-actions"><span class="date-chip">▣&nbsp; Dec 1, 2026</span><button class="btn btn-primary" onclick="openSuperIntelligence()">＋ Create request</button></div>
+      <div><p class="eyebrow">Workspace / Overview</p><h1>Good afternoon, Gopi</h1><p>Current operational snapshot from the connected database.</p></div>
+      <div class="heading-actions"><span class="date-chip" id="database-date">▣&nbsp; Loading database date…</span><button class="btn btn-primary" onclick="openSuperIntelligence()">＋ Create request</button></div>
     </div>
     <div class="attention-banner">
       <div class="attention-icon">✧</div>
       <div class="attention-copy"><strong>Stay ahead on inventory & procurement</strong><span id="attention-summary">Loading current operational risks...</span></div>
       <button class="btn btn-outline" onclick="showTab('inventory', document.getElementById('nav-inventory'))">Review now&nbsp; →</button>
     </div>
-    <details class="supply-details"><summary>View safety & supply notice</summary><div class="alert-bar"><strong>Safety & Supply Alerts (01-Dec-2026):</strong> 4 expired opening lots quarantined (<code>SOL-006</code> THF peroxide former, <code>REA-008</code> NaBH4, <code>REA-013</code> Pd/C 10%, <code>REA-020</code> Hydrazine — <strong>₹75,592</strong>). <code>PO-26-067</code> (Acetone) is <strong>14 days overdue</strong>. <code>V08 Vedant</code> actual lead time is <strong>18.5 days</strong> (Pd/C needed 03-Dec will miss deadline).</div></details>
+    <details class="supply-details hidden" id="supply-details"><summary>View database-backed safety & supply notice</summary><div class="alert-bar" id="supply-notice"></div></details>
     <div class="kpi-grid" id="kpi-grid"></div>
     <div class="dashboard-grid">
       <div class="dashboard-column">
@@ -367,7 +368,6 @@
       <button class="quick-action" onclick="showTab('pos', document.getElementById('nav-pos'))"><span>▱</span>Review purchase orders</button>
       <button class="quick-action" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><span>＋</span>Inventory & audit</button>
       <button class="quick-action" onclick="openProcurementQuotes()"><span>↗</span>Compare quotes</button>
-      <button class="quick-action" onclick="openSuperIntelligence()"><span>✧</span>AI-assisted entry</button>
     </div></section>
     <details class="detail-drawer"><summary>Detailed procurement queue and overdue orders</summary><div class="detail-drawer-content">
       <div class="card"><h2>Immediate Procurement Queue (Draft POs Ready for 1-Click Approval)</h2><div class="scroll"><table id="action-po-table"></table></div></div>
@@ -382,30 +382,27 @@
     </div>
   </section>
 
-  <section id="tab-super-intelligence" class="hidden">
-    <div class="card">
-      <h2>Super Intelligence · Lab Request Intake</h2>
-      <div class="form-row requester-row">
-        <div>
-          <label style="font-size:12px;font-weight:600;color:var(--muted);">Requester Name</label>
-          <input id="wa-requester" value="Anitha" />
-        </div>
-      </div>
-      <div style="margin-bottom:10px;">
-        <label style="font-size:12px;font-weight:600;color:var(--muted);">WhatsApp Message</label>
-        <textarea id="wa-msg" rows="2">Need 2L DCM for RD-101 tomorrow morning pls</textarea>
-      </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-        <button class="btn btn-primary" onclick="parseWhatsApp()">Parse & Check Stock</button>
-      </div>
-      <div id="wa-result"></div>
-    </div>
-  </section>
-
-  <!-- LAB REQUEST HISTORY -->
+  <!-- LAB REQUESTS: AI-assisted entry and request history live together. -->
   <section id="tab-intake" class="hidden">
+    <details id="ai-entry-panel" class="card ai-entry">
+      <summary>＋ New request · AI-assisted WhatsApp entry</summary>
+      <div class="ai-entry-content">
+        <h2>Parse request and check live stock</h2>
+        <div class="form-row requester-row">
+          <div><label style="font-size:12px;font-weight:600;color:var(--muted);">Requester Name</label><input id="wa-requester" value="Anitha" /></div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label style="font-size:12px;font-weight:600;color:var(--muted);">WhatsApp Message</label>
+          <textarea id="wa-msg" rows="2" placeholder="Paste a lab request message">Need 2L DCM for RD-101 tomorrow morning pls</textarea>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+          <button class="btn btn-primary" onclick="parseWhatsApp()">Parse & Check Stock</button>
+        </div>
+        <div id="wa-result"></div>
+      </div>
+    </details>
     <div class="card">
-      <h2>All Historical Lab Requests (Parsed & Stock-Checked) <select id="request-search" onchange="renderRequests()" aria-label="Filter lab requests" style="width:190px"><option value="all">All requests</option><option value="ACTIVE">Active</option><option value="NEEDS_CLARIFICATION">Needs clarification</option><option value="DUPLICATE">Duplicates</option><option value="CANCELLED">Cancelled</option><option value="off-catalog">Off-catalog</option><option value="needs-review">Needs review</option></select></h2>
+      <h2>Lab request queue <select id="request-search" onchange="renderRequests()" aria-label="Filter lab requests" style="width:190px"><option value="all">All requests</option><option value="ACTIVE">Active</option><option value="NEEDS_CLARIFICATION">Needs clarification</option><option value="DUPLICATE">Duplicates</option><option value="CANCELLED">Cancelled</option><option value="off-catalog">Off-catalog</option><option value="needs-review">Needs review</option></select></h2>
       <div class="scroll"><table id="all-requests-table"></table></div>
     </div>
   </section>
@@ -439,6 +436,7 @@
             <input id="sim-qty" type="number" min="1" value="50" oninput="renderQuoteSim()" />
           </div>
         </div>
+        <div id="sim-material-name" style="font-size:12px;color:var(--muted);margin:-4px 0 12px;"></div>
         <div class="scroll"><table id="sim-table"></table></div>
       </div>
       <div class="card">
@@ -525,6 +523,7 @@ function showTab(name, btn) {
   if (name === 'pos') showProcurementView('orders');
   if (name === 'inventory') showInventoryView('stock');
   if (name === 'data-audit') showDataAuditView('exceptions');
+  if (name === 'intake') renderRequests();
   closeSidebar();
 }
 
@@ -588,8 +587,10 @@ function closeSidebar() {
 }
 
 function openSuperIntelligence() {
-  showTab('super-intelligence', document.getElementById('nav-super-intelligence'));
-  document.getElementById('wa-msg').focus();
+  showTab('intake', document.getElementById('nav-intake'));
+  const panel = document.getElementById('ai-entry-panel');
+  if (panel) panel.open = true;
+  document.getElementById('wa-msg')?.focus();
 }
 
 function setSample(req, msg) {
@@ -598,9 +599,27 @@ function setSample(req, msg) {
 }
 
 async function loadState() {
-  const r = await fetch('/api/state');
-  STATE = await r.json();
-  renderAll();
+  try {
+    const r = await fetch('/api/state', {cache:'no-store'});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || `Database load failed (${r.status})`);
+    STATE = data;
+    renderAll();
+    return true;
+  } catch (error) {
+    STATE = null;
+    document.querySelector('main').innerHTML = `<section class="card"><h1>Database connection required</h1><p>${escapeHTML(error.message)}</p><p>This app has no local JSON/CSV fallback. Reconnect the Supabase backend and reload.</p></section>`;
+    return false;
+  }
+}
+
+async function refreshAfterMutation(res) {
+  if (res.state) {
+    STATE = res.state;
+    renderAll();
+    return true;
+  }
+  return await loadState();
 }
 
 function onRoleChange() {
@@ -683,7 +702,26 @@ function selectRequestFromGlobalSearch(messageId) {
   renderRequests();
 }
 
+function renderDatabaseNotice() {
+  const dateEl = document.getElementById('database-date');
+  if (dateEl) {
+    const date = new Date(`${STATE.today}T00:00:00`);
+    dateEl.textContent = `▣  ${Number.isNaN(date.getTime()) ? STATE.today : date.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'})}`;
+  }
+  const details = document.getElementById('supply-details');
+  const notice = document.getElementById('supply-notice');
+  if (!details || !notice) return;
+  const expired = STATE.inventory.filter(item => item.Expired_Flag === 'EXPIRED');
+  const overdue = STATE.open_pos.filter(po => po.status !== 'CLOSED' && Number(po.days_overdue) > 0);
+  const parts = [];
+  if (expired.length) parts.push(`${expired.length} database-listed materials are marked expired: ${expired.map(item => `<code>${escapeHTML(item['Item Code'])}</code>`).join(', ')}.`);
+  if (overdue.length) parts.push(`${overdue.length} database-listed purchase orders are overdue: ${overdue.map(po => `<code>${escapeHTML(po.po_id)}</code> (${Number(po.days_overdue)} days).`).join(' ')}`);
+  details.classList.toggle('hidden', !parts.length);
+  notice.innerHTML = parts.join(' ');
+}
+
 function renderAll() {
+  renderDatabaseNotice();
   renderKPIs();
   renderCriticalActions();
   renderExposureChart();
@@ -701,7 +739,9 @@ function renderAll() {
 
 function renderKPIs() {
   const inv = STATE.inventory;
-  const expired = inv.filter(x => x.Expired_Flag === 'EXPIRED').length;
+  const expiredItems = inv.filter(x => x.Expired_Flag === 'EXPIRED');
+  const expired = expiredItems.length;
+  const expiryEstimate = expiredItems.reduce((sum, item) => sum + (Number(item.Book_SOH) || 0) * (Number(item.Last_Price) || 0), 0);
   const activeShortages = STATE.requests.filter(r => r.status === 'ACTIVE' && r.can_fulfill_now === 'NO (SHORTAGE)');
   const atRiskProjects = new Set(activeShortages.map(r => r.project).filter(Boolean)).size;
   const draftTotal = STATE.draft_pos.filter(p => p.status === 'DRAFT').reduce((s, p) => s + p.total_ex_gst, 0);
@@ -712,7 +752,7 @@ function renderKPIs() {
     {label:'Projects at material risk', value:atRiskProjects, note:`${activeShortages.length} active shortage lines`, icon:'◇', tone:'red', tab:'projects', nav:'nav-projects'},
     {label:'Proposed purchase exposure', value:`₹${Math.round(draftTotal).toLocaleString('en-IN')}`, note:`${draftCount} lines · ${draftVendors} vendors · ex-GST`, icon:'▱', tone:'blue', tab:'pos', nav:'nav-pos'},
     {label:'Eligible inventory estimate', value:`₹${Math.round(eligibleValue).toLocaleString('en-IN')}`, note:'Usable stock at last recorded prices', icon:'▣', tone:'green', tab:'inventory', nav:'nav-inventory'},
-    {label:'Estimated expiry exposure', value:'₹75,592', note:`${expired} expired / held materials`, icon:'⌛', tone:'amber', tab:'inventory', nav:'nav-inventory'}
+    {label:'Expired stock estimate', value:`₹${Math.round(expiryEstimate).toLocaleString('en-IN')}`, note:`${expired} database-listed expired items · at last recorded prices`, icon:'⌛', tone:'amber', tab:'inventory', nav:'nav-inventory'}
   ];
   document.getElementById('kpi-grid').innerHTML = metrics.map(metric => `
     <button type="button" class="kpi" onclick="showTab('${metric.tab}', document.getElementById('${metric.nav}'))">
@@ -729,7 +769,7 @@ function renderCriticalActions() {
   const lowStock = inventory.filter(item => item.Expired_Flag !== 'EXPIRED' && item.Effective_SOH < item.Reorder_Level);
   const overdueValue = overdue.reduce((sum, po) => sum + (Number(po.pending_qty) || 0) * (Number(po.rate_ex_gst) || 0), 0);
   const actions = [
-    {count:expired.length, icon:'⚠', title:`Review ${expired.length} held / expired materials`, detail:'₹75,592 exposure · check safety exceptions', tab:'inventory', nav:'nav-inventory', tone:''},
+    {count:expired.length, icon:'⚠', title:`Review ${expired.length} expired materials`, detail:'See database-listed safety flags in Inventory', tab:'inventory', nav:'nav-inventory', tone:''},
     {count:overdue.length, icon:'▱', title:`Clear ${overdue.length} overdue POs`, detail:`₹${Math.round(overdueValue).toLocaleString('en-IN')} outstanding · supplier delay risk`, tab:'pos', nav:'nav-pos', tone:''},
     {count:reviewRequests.length, icon:'▤', title:`Review ${reviewRequests.length} lab requests`, detail:'Human checks and incomplete demand details', tab:'intake', nav:'nav-intake', tone:'amber'},
     {count:lowStock.length, icon:'⌖', title:`Replenish ${lowStock.length} low-stock items`, detail:'Usable stock is below reorder level', tab:'inventory', nav:'nav-inventory', tone:'amber'}
@@ -1061,13 +1101,12 @@ function setParsedField(idx, field, val) {
 async function draftPOFromReq(item_code, req_qty, requester, project) {
   const r = await fetch('/api/draft_po', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ item_code, reason: `Shortage for ${requester} (${project}): requested ${req_qty}` })
+    body: JSON.stringify({ item_code, qty: req_qty, reason: `Shortage for ${requester} (${project}): requested ${req_qty}` })
   });
   const res = await r.json();
   if (res.error) return toast('Error: ' + res.error);
-  STATE = res.state;
-  renderAll();
-  toast(`Drafted ${res.po_id} for ${item_code} — visible in POs & Approvals!`);
+  const refreshed = await refreshAfterMutation(res);
+  toast(`Drafted ${res.po_id} for ${item_code} — visible in Procurement!${refreshed ? '' : ' Database write succeeded, but refresh failed; reload before retrying.'}`);
 }
 
 async function issueMaterial(item_code, qty, project, requester) {
@@ -1077,30 +1116,47 @@ async function issueMaterial(item_code, qty, project, requester) {
   });
   const res = await r.json();
   if (res.error) return toast('Error: ' + res.error);
-  STATE = res.state;
-  renderAll();
-  toast(`Issued ${qty} of ${item_code} (${res.txn_id})` + (res.auto_po ? ` — Auto-drafted ${res.auto_po.po_id}!` : ''));
+  const refreshed = await refreshAfterMutation(res);
+  toast(`Issued ${qty} of ${item_code} (${res.txn_id})` + (res.auto_po ? ` — Auto-drafted ${res.auto_po.po_id}!` : '') + (refreshed ? '' : ' Database write succeeded, but refresh failed; reload before retrying.'));
 }
 
 function initQuoteSim() {
   const sel = document.getElementById('sim-item');
-  if (!sel || sel.options.length > 0) { renderQuoteSim(); return; }
-  const items = [...new Set(STATE.quotes.map(q => q['Item Code'] || q.item_code).filter(Boolean))];
-  sel.innerHTML = items.map(code => {
-    const q = STATE.quotes.find(x => (x['Item Code'] || x.item_code) === code);
-    const itemName = q['Item Name'] || q.item_name || code;
-    const stockUnit = q['Stock Unit'] || q.stock_unit || '';
-    return `<option value="${escapeHTML(code)}">${escapeHTML(code)} — ${escapeHTML(itemName)}${stockUnit ? ` (${escapeHTML(stockUnit)})` : ''}</option>`;
-  }).join('');
+  if (!sel) return;
+  const selected = sel.value;
+  const quoteItems = new Map();
+  STATE.quotes.forEach(q => {
+    const code = String(q['Item Code'] ?? q.item_code ?? '').trim();
+    if (!code) return;
+    const inventoryItem = STATE.inventory.find(item => String(item['Item Code'] ?? '') === code);
+    const label = String(q['Item Name'] ?? q.item_name ?? inventoryItem?.['Item Name'] ?? '').trim() || `Material ${code}`;
+    const unit = String(q['Stock Unit'] ?? q.stock_unit ?? inventoryItem?.Unit ?? '').trim();
+    if (!quoteItems.has(code)) quoteItems.set(code, {label, unit});
+  });
+  sel.innerHTML = [...quoteItems.entries()].map(([code, item]) =>
+    `<option value="${escapeHTML(code)}">${escapeHTML(code)} — ${escapeHTML(item.label)}${item.unit ? ` (${escapeHTML(item.unit)})` : ''}</option>`
+  ).join('');
+  if (selected && quoteItems.has(selected)) sel.value = selected;
   renderQuoteSim();
 }
 
 function renderQuoteSim() {
   const sel = document.getElementById('sim-item');
-  if (!sel || !sel.value) return;
-  const code = sel.value;
-  const qty = Math.max(1, parseFloat(document.getElementById('sim-qty').value) || 1);
-  const rows = STATE.quotes.filter(q => (q['Item Code'] || q.item_code) === code).map(q => {
+  const materialName = document.getElementById('sim-material-name');
+  const table = document.getElementById('sim-table');
+  if (!sel || !table) return;
+  const code = String(sel.value || '');
+  if (!code) {
+    if (materialName) materialName.textContent = 'No quoted materials are available in the database.';
+    table.innerHTML = '<tbody><tr><td style="text-align:center;color:var(--muted)">No vendor quotes to compare.</td></tr></tbody>';
+    return;
+  }
+  const inventoryItem = STATE.inventory.find(item => String(item['Item Code'] ?? '') === code);
+  const selectedQuote = STATE.quotes.find(q => String(q['Item Code'] ?? q.item_code ?? '') === code);
+  const selectedName = String(selectedQuote?.['Item Name'] ?? selectedQuote?.item_name ?? inventoryItem?.['Item Name'] ?? '').trim() || `Material ${code}`;
+  if (materialName) materialName.textContent = `Selected material: ${selectedName} (${code})`;
+  const qty = Math.max(1, parseFloat(document.getElementById('sim-qty')?.value) || 1);
+  const rows = STATE.quotes.filter(q => String(q['Item Code'] ?? q.item_code ?? '') === code).map(q => {
     const stockUnit = q['Stock Unit'] || q.stock_unit || '';
     const rateEx = parseFloat(q.Rate_Ex_GST ?? q.norm_rate_ex_gst) || 0;
     const matEx = +(rateEx * qty).toFixed(2);
@@ -1137,9 +1193,8 @@ async function approvePO(po_id) {
   });
   const res = await r.json();
   if (res.error) return toast('Error: ' + res.error);
-  STATE = res.state;
-  renderAll();
-  toast(`Approved ${po_id} -> Issued as ${res.po_no}!`);
+  const refreshed = await refreshAfterMutation(res);
+  toast(`Marked ${po_id} approved in the demo database -> ${res.po_no}. Role labels are not verified approvals.` + (refreshed ? '' : ' Database write succeeded, but refresh failed; reload before retrying.'));
 }
 
 async function receiveGRN(po_id, hold = false) {
@@ -1152,17 +1207,12 @@ async function receiveGRN(po_id, hold = false) {
   });
   const res = await r.json();
   if (res.error) return toast('Error: ' + res.error);
-  STATE = res.state;
-  renderAll();
-  toast(`Received ${res.recv} on ${po_id} (${res.txn_id})${hold ? ' — placed on QC HOLD (Book↑, Usable unchanged)' : ' — Stock updated!'}`);
+  const refreshed = await refreshAfterMutation(res);
+  toast(`Received ${res.recv} on ${po_id} (${res.txn_id})${hold ? ' — placed on QC HOLD (Book↑, Usable unchanged)' : ' — Stock updated!'}` + (refreshed ? '' : ' Database write succeeded, but refresh failed; reload before retrying.'));
 }
 
 async function resetDemo() {
-  const r = await fetch('/api/reset', { method: 'POST' });
-  const res = await r.json();
-  STATE = res.state;
-  renderAll();
-  toast('Demo state reset to 01-Dec-2026 baseline.');
+  toast('Reset is disabled in the shared database-backed workspace.');
 }
 
 loadState();
