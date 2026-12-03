@@ -9,17 +9,25 @@ function createDashboard() {
   const source = fs.readFileSync(path.join(__dirname, '../static/index.html'), 'utf8');
   const [html, script] = source.split('<script>');
   const code = script.split('</script>')[0];
-  const nodes = new Map([...html.matchAll(/<([a-z][a-z0-9-]*)\b[^>]*\bid=["']([^"']+)["'][^>]*>/gi)].map(match => [
-    match[2], {value:'', textContent:'', innerHTML:'', dataset:{},
-      classList:{toggle(){}, add(){}, remove(){}}, setAttribute(){}, focus(){}, querySelectorAll(){return [];}}
-  ]));
+  const nodes = new Map([...html.matchAll(/<([a-z][a-z0-9-]*)\b[^>]*\bid=["']([^"']+)["'][^>]*>/gi)].map(match => {
+    const classValue = match[0].match(/\bclass=["']([^"']*)["']/i)?.[1] || '';
+    const classes = new Set(classValue.split(/\s+/).filter(Boolean));
+    return [match[2], {value:'', textContent:'', innerHTML:'', dataset:{},
+      classList:{
+        toggle(name, force){ if (force === undefined ? !classes.has(name) : force) classes.add(name); else classes.delete(name); },
+        add(name){classes.add(name);},
+        remove(name){classes.delete(name);},
+        contains(name){return classes.has(name);}
+      }, setAttribute(){}, focus(){}, querySelectorAll(){return [];}
+    }];
+  }));
   const document = {
     getElementById:id=>nodes.get(id)||null,
     querySelectorAll:()=>[],
     addEventListener(){}
   };
   const app = new Function('document','fetch','window','setTimeout','console',
-    code.replace(/loadState\(\);\s*$/, 'return {renderProjectOverview, selectProject, setState(value){STATE=value}};')
+    code.replace(/loadState\(\);\s*$/, 'return {renderProjectOverview, selectProject, backToProjects, setState(value){STATE=value}};')
   )(document, async()=>{}, {addEventListener(){}}, ()=>{}, {error(){}});
   return {app, nodes};
 }
@@ -47,10 +55,13 @@ test('selecting a project shows its requesters, requests and item-based supplier
   });
 
   app.renderProjectOverview();
-  assert.match(nodes.get('project-list').innerHTML, /PROJECT-ALPHA/);
-  assert.match(nodes.get('project-list').innerHTML, /PROJECT-BETA/);
+  assert.match(nodes.get('project-readiness-table').innerHTML, /PROJECT-ALPHA/);
+  assert.match(nodes.get('project-readiness-table').innerHTML, /PROJECT-BETA/);
+  assert.equal(nodes.get('project-detail-view').classList.contains('hidden'), true);
 
   app.selectProject('PROJECT-ALPHA');
+  assert.equal(nodes.get('project-list-view').classList.contains('hidden'), true);
+  assert.equal(nodes.get('project-detail-view').classList.contains('hidden'), false);
   const detail = nodes.get('project-detail').innerHTML;
   assert.match(detail, /Alice &lt;lab&gt;/);
   assert.match(detail, /Bob/);
@@ -60,4 +71,8 @@ test('selecting a project shows its requesters, requests and item-based supplier
   assert.match(detail, /PO Vendor/);
   assert.match(detail, /does not link vendors or POs directly to projects/);
   assert.doesNotMatch(detail, /Carol|PROJECT-BETA/);
+
+  app.backToProjects();
+  assert.equal(nodes.get('project-list-view').classList.contains('hidden'), false);
+  assert.equal(nodes.get('project-detail-view').classList.contains('hidden'), true);
 });

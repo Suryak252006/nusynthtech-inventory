@@ -168,18 +168,10 @@
   .settings-link:hover { border-color: #9dcab4; background: #f7fbf8; }
   .settings-link strong { color: #263545; font-size: 12px; }
   .settings-link span { color: var(--muted); font-size: 10px; }
-  .project-overview-grid { display: grid; grid-template-columns: minmax(230px, .75fr) minmax(0, 1.8fr); gap: 14px; align-items: start; }
-  .project-list-card, .project-detail-card { margin-bottom: 0; }
-  .project-list-card h2 { align-items: center; }
-  .project-list-card h2 input { width: min(190px, 55%); }
-  .project-list { display: grid; gap: 7px; max-height: 68vh; overflow-y: auto; }
-  .project-list-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; text-align: left; cursor: pointer; }
-  .project-list-item:hover { border-color: #9dcab4; background: #f7fbf8; }
-  .project-list-item[aria-pressed="true"] { border-color: #54a981; background: #eef8f1; box-shadow: inset 3px 0 #16845f; }
-  .project-list-copy { min-width: 0; }
-  .project-list-copy strong, .project-list-copy span { display: block; }
-  .project-list-copy strong { overflow: hidden; color: #263545; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-  .project-list-copy span { margin-top: 3px; color: var(--muted); font-size: 9px; }
+  .project-open-button { padding: 0; border: 0; background: transparent; color: #14785d; font-size: 11px; font-weight: 700; text-align: left; cursor: pointer; }
+  .project-open-button:hover { color: #075c47; text-decoration: underline; }
+  .project-detail-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .project-detail-toolbar span { color: var(--muted); font-size: 10px; font-weight: 600; }
   .project-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .project-detail-header h2 { margin: 0 0 4px; font-size: 18px; }
   .project-detail-header p { margin: 0; color: var(--muted); font-size: 10px; }
@@ -280,8 +272,6 @@
     .inventory-controls input { width: 100%; min-width: 0; }
     .inventory-controls select { width: 140px; flex: 0 0 140px; }
     .settings-links { grid-template-columns: 1fr; }
-    .project-overview-grid { grid-template-columns: minmax(0, 1fr); }
-    .project-list { max-height: 260px; }
     .project-detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 480px) {
@@ -411,15 +401,18 @@
   </section>
 
   <section id="tab-projects" class="hidden">
-    <div class="page-heading">
-      <div><p class="eyebrow">Workspace / Projects</p><h1>Project overview</h1><p>Review saved requests, requesters, material coverage, and supplier context by project.</p></div>
-    </div>
-    <div class="project-overview-grid">
-      <div class="card project-list-card">
-        <h2><span>Projects</span><input id="project-search" placeholder="Filter projects..." oninput="renderProjectOverview()" /></h2>
-        <div id="project-list" class="project-list"></div>
+    <div id="project-list-view">
+      <div class="card">
+        <h2>Project Readiness <span style="font-size:12px;font-weight:400;color:var(--muted)">Material coverage by R&D project</span><input id="project-search" placeholder="Filter projects..." style="width:170px" oninput="renderProjectOverview()" /></h2>
+        <div class="scroll"><table id="project-readiness-table"></table></div>
       </div>
-      <div id="project-detail" class="card project-detail-card" aria-live="polite"></div>
+    </div>
+    <div id="project-detail-view" class="hidden">
+      <div class="project-detail-toolbar">
+        <button class="btn btn-outline btn-sm" type="button" onclick="backToProjects()">← All projects</button>
+        <span>Project detail</span>
+      </div>
+      <div id="project-detail" class="card" aria-live="polite"></div>
     </div>
   </section>
 
@@ -984,8 +977,16 @@ function renderRecentActivity() {
 }
 
 function selectProject(project) {
+  if (!(STATE?.projects || []).includes(project)) return;
   SELECTED_PROJECT = project;
   renderProjectOverview();
+  document.getElementById('breadcrumb-title').textContent = `Projects / ${project}`;
+}
+
+function backToProjects() {
+  SELECTED_PROJECT = null;
+  renderProjectOverview();
+  document.getElementById('breadcrumb-title').textContent = 'Projects';
 }
 
 function projectReadiness(requests) {
@@ -1003,24 +1004,37 @@ function projectReadiness(requests) {
 function renderProjectOverview() {
   const query = document.getElementById('project-search')?.value.trim().toLowerCase() || '';
   const projects = (STATE.projects || []).filter(project => project.toLowerCase().includes(query));
-  const list = document.getElementById('project-list');
+  const listView = document.getElementById('project-list-view');
+  const detailView = document.getElementById('project-detail-view');
   const detail = document.getElementById('project-detail');
-  if (!projects.includes(SELECTED_PROJECT)) SELECTED_PROJECT = projects[0] || null;
+  if (SELECTED_PROJECT && !STATE.projects.includes(SELECTED_PROJECT)) SELECTED_PROJECT = null;
 
-  list.innerHTML = projects.length ? projects.map(project => {
-    const requests = STATE.requests.filter(request => request.project === project);
-    const active = requests.filter(request => request.status === 'ACTIVE');
-    const requesters = new Set(requests.map(request => request.requester).filter(name => name && name !== 'Unknown')).size;
-    const readiness = projectReadiness(requests);
-    return `<button type="button" class="project-list-item" aria-pressed="${project === SELECTED_PROJECT}" onclick="selectProject(${jsArg(project)})">
-      <span class="project-list-copy"><strong>${escapeHTML(project)}</strong><span>${active.length} active lines · ${requesters} known requesters</span></span>
-      <span class="pill ${readiness.className}">${readiness.label}</span>
-    </button>`;
-  }).join('') : '<div class="search-empty">No saved projects match this search.</div>';
-
-  detail.innerHTML = SELECTED_PROJECT
-    ? renderProjectDetail(SELECTED_PROJECT)
-    : '<div class="search-empty">Select a project to view its saved requests and supplier context.</div>';
+  const rows = projects.map(project => {
+    const projectRequests = STATE.requests.filter(request => request.project === project);
+    const active = projectRequests.filter(request => request.status === 'ACTIVE');
+    const requesters = new Set(projectRequests.map(request => request.requester).filter(name => name && name !== 'Unknown')).size;
+    const readiness = projectReadiness(projectRequests);
+    const requestedItems = active.length
+      ? active.map(request => `<code>${escapeHTML(request.item_code)}</code> (${escapeHTML(request.qty_stock_unit ?? '—')} ${escapeHTML(request.stock_unit || '')})`).join(', ')
+      : '<span style="color:var(--muted)">No active requests</span>';
+    return `<tr>
+      <td><button class="project-open-button" type="button" onclick="selectProject(${jsArg(project)})">${escapeHTML(project)}</button></td>
+      <td>${requesters}</td>
+      <td>${active.length}</td>
+      <td>${requestedItems}</td>
+      <td><span class="pill ${readiness.className}">${readiness.label}</span></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('project-readiness-table').innerHTML = `<thead><tr><th>Project</th><th>Requesters</th><th>Active Lines</th><th>Requested Materials</th><th>Readiness Status</th></tr></thead><tbody>${rows || '<tr><td colspan="5" style="text-align:center;color:var(--muted)">No projects match this search.</td></tr>'}</tbody>`;
+  if (SELECTED_PROJECT) {
+    listView.classList.add('hidden');
+    detailView.classList.remove('hidden');
+    detail.innerHTML = renderProjectDetail(SELECTED_PROJECT);
+  } else {
+    listView.classList.remove('hidden');
+    detailView.classList.add('hidden');
+    detail.innerHTML = '';
+  }
 }
 
 function renderProjectDetail(project) {
