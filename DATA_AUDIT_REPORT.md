@@ -1,5 +1,7 @@
 # NuSynthTech — Data Audit Report, Assumptions & Questions
 
+> **Historical snapshot:** This report describes a previously supplied sample dataset, not the current Supabase database. The live application does not load this report or its assumptions as operational data. Use the database-backed dashboard and CSV export for current values.
+
 **Dataset Audited:** 6 months (`01-Jun-2026` to `30-Nov-2026`), Reference Date: `01-Dec-2026`  
 **Scope:** 55 Item Master SKUs · 10 Vendors · 1,002 Stock Ledger rows · 68 PO Register rows · 15 Lab Requests · 4 Vendor Quotes
 

@@ -2,5 +2,6 @@ __pycache__/
 *.pyc
 .DS_Store
 .env
+nusynthtech-inventory.env
 raw/
 cache_groq/

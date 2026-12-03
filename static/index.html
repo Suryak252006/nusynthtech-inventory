@@ -398,11 +398,11 @@
       <div class="ai-entry-content">
         <h2>Parse request and check live stock</h2>
         <div class="form-row requester-row">
-          <div><label style="font-size:12px;font-weight:600;color:var(--muted);">Requester Name</label><input id="wa-requester" value="Anitha" /></div>
+          <div><label style="font-size:12px;font-weight:600;color:var(--muted);">Requester Name</label><input id="wa-requester" placeholder="Your name" /></div>
         </div>
         <div style="margin-bottom:10px;">
           <label style="font-size:12px;font-weight:600;color:var(--muted);">WhatsApp Message</label>
-          <textarea id="wa-msg" rows="2" placeholder="Paste a lab request message">Need 2L DCM for RD-101 tomorrow morning pls</textarea>
+          <textarea id="wa-msg" rows="2" placeholder="Paste a lab request message"></textarea>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
           <button class="btn btn-primary" onclick="parseWhatsApp()">Parse & Check Stock</button>
@@ -493,7 +493,7 @@
       <h2>Settings & Masters</h2>
       <p style="color:var(--muted);font-size:11px;margin:0 0 14px;">Browse the master records used by the current workspace. Role selection remains available in the top bar.</p>
       <div class="settings-links">
-        <button class="settings-link" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><strong>Inventory catalog</strong><span id="settings-item-count">55 catalog items · Open stock position</span></button>
+        <button class="settings-link" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><strong>Inventory catalog</strong><span id="settings-item-count">Loading catalog…</span></button>
         <button class="settings-link" onclick="showTab('pos', document.getElementById('nav-pos')); showProcurementView('vendors')"><strong>Vendor master & quotes</strong><span id="settings-vendor-count">Supplier quote records</span></button>
         <button class="settings-link" onclick="document.getElementById('role-select').focus()"><strong>Access role</strong><span>Change the current demo role from the top bar</span></button>
       </div>
@@ -621,6 +621,32 @@ async function refreshAfterMutation(res) {
   return await loadState();
 }
 
+async function postJSON(path, payload, errorMessage) {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error(`${errorMessage} (${response.status})`);
+  }
+  if (!response.ok) throw new Error(result.error || errorMessage);
+  return result;
+}
+
+async function submitMutation(path, payload, errorMessage, successMessage) {
+  try {
+    const result = await postJSON(path, payload, errorMessage);
+    const refreshed = await refreshAfterMutation(result);
+    toast(successMessage(result, refreshed));
+  } catch (error) {
+    toast(error.message || errorMessage);
+  }
+}
+
 function onRoleChange() {
   const role = document.getElementById('role-select').value;
   toast(`Switched view to: ${role}`);
@@ -633,6 +659,10 @@ function onRoleChange() {
 function escapeHTML(value) {
   const entities = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
   return String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
+}
+
+function jsArg(value) {
+  return escapeHTML(JSON.stringify(value ?? ''));
 }
 
 function renderGlobalSearch() {
@@ -651,6 +681,7 @@ function renderGlobalSearch() {
   addMatches([...STATE.draft_pos, ...STATE.open_pos], 'po', 'Purchase order', po => `${po.po_id} · ${po.vendor_name} · ${po.item_name}`, po => po.po_id);
   addMatches(STATE.requests, 'request', 'Lab request', request => `${request.item_code} · ${request.item_name} (${request.project || 'No project'})`, request => request.msg_id);
   addMatches(STATE.quotes, 'quote', 'Vendor quote', quote => `${quote.Vendor} · ${quote['Item Name']}`, quote => quote.Vendor);
+  addMatches(STATE.projects || [], 'project', 'Project', project => project, project => project);
   const unique = [...new Map(results.map(item => [`${item.kind}:${item.label}`, item])).values()].slice(0, 7);
   panel.innerHTML = unique.length ? unique.map(item => `<button class="search-result" role="option" data-kind="${item.kind}" data-query="${escapeHTML(item.query)}" onclick="selectSearchResultFromElement(this)"><strong>${escapeHTML(item.label)}</strong><span>${item.category}</span></button>`).join('') : '<div class="search-empty">No matching materials, requests, POs, or vendors.</div>';
   panel.classList.remove('hidden');
@@ -692,6 +723,10 @@ function selectSearchResultFromElement(element) {
       filter.value = option.value;
     }
     renderRequests();
+  } else if (kind === 'project') {
+    document.getElementById('project-search').value = query;
+    showTab('action', document.getElementById('nav-action'));
+    renderProjectReadiness();
   } else {
     document.getElementById('quote-search').value = query;
     openProcurementQuotes();
@@ -872,18 +907,18 @@ function renderRecentActivity() {
 
 function renderProjectReadiness() {
   const query = document.getElementById('project-search')?.value.trim().toLowerCase() || '';
-  const projects = ['RD-101', 'RD-102', 'RD-103', 'RD-104'].filter(project => project.toLowerCase().includes(query));
+  const projects = (STATE.projects || []).filter(project => project.toLowerCase().includes(query));
   const rows = projects.map(proj => {
     const reqs = STATE.requests.filter(r => r.project === proj && r.status === 'ACTIVE');
     const shortages = reqs.filter(r => r.can_fulfill_now === 'NO (SHORTAGE)');
     const ready = reqs.filter(r => r.can_fulfill_now === 'YES');
-    const itemsStr = reqs.length ? reqs.map(r => `<code>${r.item_code}</code> (${r.qty_stock_unit} ${r.stock_unit})`).join(', ') : '<span style="color:var(--muted)">No active requests</span>';
+    const itemsStr = reqs.length ? reqs.map(r => `<code>${escapeHTML(r.item_code)}</code> (${escapeHTML(r.qty_stock_unit)} ${escapeHTML(r.stock_unit)})`).join(', ') : '<span style="color:var(--muted)">No active requests</span>';
     const badge = shortages.length
       ? `<span class="pill pill-danger">AT RISK (${shortages.length} shortage)</span>`
       : reqs.length ? `<span class="pill pill-ok">READY (${ready.length}/${reqs.length} covered)</span>` : `<span class="pill pill-info">IDLE</span>`;
-    return `<tr><td><strong>${proj}</strong></td><td>${reqs.length}</td><td>${itemsStr}</td><td>${badge}</td></tr>`;
+    return `<tr><td><strong>${escapeHTML(proj)}</strong></td><td>${reqs.length}</td><td>${itemsStr}</td><td>${badge}</td></tr>`;
   }).join('');
-  document.getElementById('project-readiness-table').innerHTML = `<thead><tr><th>Project</th><th>Active Lines</th><th>Requested Materials</th><th>Readiness Status</th></tr></thead><tbody>${rows}</tbody>`;
+  document.getElementById('project-readiness-table').innerHTML = `<thead><tr><th>Project</th><th>Active Lines</th><th>Requested Materials</th><th>Readiness Status</th></tr></thead><tbody>${rows || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">No projects in saved requests yet.</td></tr>'}</tbody>`;
 }
 
 function renderPOs() {
@@ -892,32 +927,32 @@ function renderPOs() {
   const drafts = STATE.draft_pos.filter(p => p.status === 'DRAFT' && matches(p));
   const dHtml = `<thead><tr><th>PO Draft</th><th>Vendor</th><th>Item</th><th>Qty</th><th>Rate</th><th>Total (ex-GST)</th><th>Exp. Date</th><th>Reason</th><th>Action</th></tr></thead><tbody>` +
     (drafts.length ? drafts.map(p => `<tr>
-      <td><strong>${p.po_id}</strong></td>
-      <td>${p.vendor_name} <span class="pill pill-info">${p.vendor_code}</span></td>
-      <td><code>${p.item_code}</code> ${p.item_name}</td>
-      <td>${p.qty} ${p.unit}</td>
-      <td>₹${p.rate_ex_gst}</td>
-      <td><strong>₹${p.total_ex_gst.toLocaleString('en-IN')}</strong></td>
-      <td>${p.expected_date}</td>
-      <td style="font-size:12px;color:var(--muted)">${p.reason}</td>
-      <td><button class="btn btn-primary btn-sm" onclick="approvePO('${p.po_id}')">Approve PO</button></td>
+      <td><strong>${escapeHTML(p.po_id)}</strong></td>
+      <td>${escapeHTML(p.vendor_name)} <span class="pill pill-info">${escapeHTML(p.vendor_code)}</span></td>
+      <td><code>${escapeHTML(p.item_code)}</code> ${escapeHTML(p.item_name)}</td>
+      <td>${escapeHTML(p.qty)} ${escapeHTML(p.unit)}</td>
+      <td>₹${escapeHTML(p.rate_ex_gst)}</td>
+      <td><strong>₹${(Number(p.total_ex_gst) || 0).toLocaleString('en-IN')}</strong></td>
+      <td>${escapeHTML(p.expected_date)}</td>
+      <td style="font-size:12px;color:var(--muted)">${escapeHTML(p.reason)}</td>
+      <td><button class="btn btn-primary btn-sm" onclick="approvePO(${jsArg(p.po_id)})">Approve PO</button></td>
     </tr>`).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--muted)">All Draft POs Approved!</td></tr>') + '</tbody>';
   document.getElementById('action-po-table').innerHTML = dHtml;
   document.getElementById('draft-po-table').innerHTML = dHtml;
 
   const oHtml = `<thead><tr><th>PO No</th><th>Vendor</th><th>Item</th><th>Ordered</th><th>Pending</th><th>Expected</th><th>Status</th><th>Receive GRN (Full / Partial / QC Hold)</th></tr></thead><tbody>` +
     STATE.open_pos.filter(matches).map(p => `<tr>
-      <td><strong>${p.po_id}</strong></td>
-      <td>${p.vendor_name}</td>
-      <td><code>${p.item_code}</code> ${p.item_name}</td>
-      <td>${p.qty} ${p.unit}</td>
-      <td><strong>${p.pending_qty} ${p.unit}</strong></td>
-      <td>${p.expected_date} ${p.days_overdue > 0 && p.status !== 'CLOSED' ? `<span class="pill pill-danger">${p.days_overdue}d late</span>` : ''}</td>
-      <td><span class="pill ${p.status==='CLOSED'?'pill-ok':'pill-warn'}">${p.status}</span></td>
+      <td><strong>${escapeHTML(p.po_id)}</strong></td>
+      <td>${escapeHTML(p.vendor_name)}</td>
+      <td><code>${escapeHTML(p.item_code)}</code> ${escapeHTML(p.item_name)}</td>
+      <td>${escapeHTML(p.qty)} ${escapeHTML(p.unit)}</td>
+      <td><strong>${escapeHTML(p.pending_qty)} ${escapeHTML(p.unit)}</strong></td>
+      <td>${escapeHTML(p.expected_date)} ${p.days_overdue > 0 && p.status !== 'CLOSED' ? `<span class="pill pill-danger">${escapeHTML(p.days_overdue)}d late</span>` : ''}</td>
+      <td><span class="pill ${p.status==='CLOSED'?'pill-ok':'pill-warn'}">${escapeHTML(p.status)}</span></td>
       <td>${p.status !== 'CLOSED' ? `<div style="display:flex;gap:4px;align-items:center;">
-        <input id="grn-qty-${p.po_id}" type="number" step="any" min="0.1" max="${p.pending_qty}" value="${p.pending_qty}" style="width:68px;padding:4px 6px;font-size:12px;" />
-        <button class="btn btn-primary btn-sm" onclick="receiveGRN('${p.po_id}', false)">Receive</button>
-        <button class="btn btn-outline btn-sm" title="Increases Book SOH only; keeps lot on QC Hold" onclick="receiveGRN('${p.po_id}', true)">QC Hold</button>
+        <input id="grn-qty-${escapeHTML(p.po_id)}" type="number" step="any" min="0.1" max="${escapeHTML(p.pending_qty)}" value="${escapeHTML(p.pending_qty)}" style="width:68px;padding:4px 6px;font-size:12px;" />
+        <button class="btn btn-primary btn-sm" onclick="receiveGRN(${jsArg(p.po_id)}, false)">Receive</button>
+        <button class="btn btn-outline btn-sm" title="Increases Book SOH only; keeps lot on QC Hold" onclick="receiveGRN(${jsArg(p.po_id)}, true)">QC Hold</button>
       </div>` : 'Done'}</td>
     </tr>`).join('') + '</tbody>';
   document.getElementById('action-open-table').innerHTML = oHtml;
@@ -975,13 +1010,13 @@ function renderInventory() {
                     held ? '<span class="pill pill-info">QC HOLD</span>' :
                     low ? '<span class="pill pill-warn">BELOW RL</span>' : '<span class="pill pill-ok">OK</span>';
       return `<tr>
-        <td><code>${x['Item Code']}</code></td>
-        <td>${x['Item Name']}</td>
-        <td>${x.Unit}</td>
-        <td><strong>${x.Usable_SOH}</strong></td>
-        <td>${x.Open_PO_Qty}</td>
-        <td>${x.Effective_SOH}</td>
-        <td>${x.Reorder_Level}</td>
+        <td><code>${escapeHTML(x['Item Code'])}</code></td>
+        <td>${escapeHTML(x['Item Name'])}</td>
+        <td>${escapeHTML(x.Unit)}</td>
+        <td><strong>${escapeHTML(x.Usable_SOH)}</strong></td>
+        <td>${escapeHTML(x.Open_PO_Qty)}</td>
+        <td>${escapeHTML(x.Effective_SOH)}</td>
+        <td>${escapeHTML(x.Reorder_Level)}</td>
         <td>${badge}</td>
       </tr>`;
     }).join('') + '</tbody>';
@@ -989,11 +1024,11 @@ function renderInventory() {
   const txns = STATE.live_txns;
   const txnHtml = `<thead><tr><th>Txn ID</th><th>Time</th><th>Type</th><th>Item</th><th>Qty</th><th>Project / Ref</th><th>By</th></tr></thead><tbody>` +
     (txns.length ? txns.map(t => `<tr>
-      <td><code>${t.txn_id}</code></td><td>${t.time}</td>
-      <td><span class="pill ${t.type==='GRN'?'pill-ok':'pill-info'}">${t.type}</span></td>
-      <td><code>${t.item_code}</code> ${t.item_name}</td>
-      <td><strong>${t.qty > 0 ? '+' : ''}${t.qty} ${t.unit}</strong></td>
-      <td>${t.project}</td><td>${t.by}</td>
+      <td><code>${escapeHTML(t.txn_id)}</code></td><td>${escapeHTML(t.time)}</td>
+      <td><span class="pill ${t.type==='GRN'?'pill-ok':'pill-info'}">${escapeHTML(t.type)}</span></td>
+      <td><code>${escapeHTML(t.item_code)}</code> ${escapeHTML(t.item_name)}</td>
+      <td><strong>${t.qty > 0 ? '+' : ''}${escapeHTML(t.qty)} ${escapeHTML(t.unit)}</strong></td>
+      <td>${escapeHTML(t.project)}</td><td>${escapeHTML(t.by)}</td>
     </tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">No live transactions yet — issue material or receive a GRN to see real-time updates!</td></tr>') + '</tbody>';
   document.getElementById('live-txns-table').innerHTML = txnHtml;
   document.getElementById('audit-history-table').innerHTML = txnHtml;
@@ -1003,15 +1038,15 @@ function renderQuotes() {
   const query = document.getElementById('quote-search')?.value.trim().toLowerCase() || '';
   document.getElementById('quotes-table').innerHTML = `<thead><tr><th>Item</th><th>Quote</th><th>Vendor</th><th>Raw Quote</th><th>Rate (ex-GST)</th><th>Landed (Std)</th><th>vs Last Price</th><th>MOQ & Pack</th><th>Payment</th></tr></thead><tbody>` +
     STATE.quotes.filter(q => !query || [q['Item Code'], q['Item Name'], q.Vendor, q.Quote].some(value => String(value || '').toLowerCase().includes(query))).map(q => `<tr>
-      <td><code>${q['Item Code']}</code> ${q['Item Name']}</td>
-      <td><strong>${q.Quote}</strong></td>
-      <td>${q.Vendor}</td>
-      <td style="font-size:12px">${q['Raw Quote']}</td>
-      <td><strong>₹${q.Rate_Ex_GST}</strong>/${q['Stock Unit']}</td>
-      <td>₹${q.Landed_Ex_GST_StdOrder}</td>
-      <td><span class="pill ${q.Vs_Last_Price_Pct < 0 ? 'pill-ok' : 'pill-warn'}">${q.Vs_Last_Price_Pct > 0 ? '+' : ''}${q.Vs_Last_Price_Pct}%</span></td>
-      <td style="font-size:12px">${q.MOQ_Pack}</td>
-      <td style="font-size:12px">${q.Payment}</td>
+      <td><code>${escapeHTML(q['Item Code'])}</code> ${escapeHTML(q['Item Name'])}</td>
+      <td><strong>${escapeHTML(q.Quote)}</strong></td>
+      <td>${escapeHTML(q.Vendor)}</td>
+      <td style="font-size:12px">${escapeHTML(q['Raw Quote'])}</td>
+      <td><strong>₹${escapeHTML(q.Rate_Ex_GST)}</strong>/${escapeHTML(q['Stock Unit'])}</td>
+      <td>₹${escapeHTML(q.Landed_Ex_GST_StdOrder)}</td>
+      <td><span class="pill ${q.Vs_Last_Price_Pct < 0 ? 'pill-ok' : 'pill-warn'}">${q.Vs_Last_Price_Pct > 0 ? '+' : ''}${escapeHTML(q.Vs_Last_Price_Pct)}%</span></td>
+      <td style="font-size:12px">${escapeHTML(q.MOQ_Pack)}</td>
+      <td style="font-size:12px">${escapeHTML(q.Payment)}</td>
     </tr>`).join('') + '</tbody>';
 }
 
@@ -1020,14 +1055,17 @@ let LAST_PARSED = [];
 async function parseWhatsApp() {
   const message = document.getElementById('wa-msg').value;
   const requester = document.getElementById('wa-requester').value;
-  const r = await fetch('/api/parse_whatsapp', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ message, requester })
-  });
-  const data = await r.json();
-  if (!r.ok) return toast(data.error || 'Request parsing failed');
-  LAST_PARSED = data.requests || [];
-  renderParsedCards();
+  try {
+    const data = await postJSON(
+      '/api/parse_whatsapp',
+      {message, requester},
+      'Request parsing failed'
+    );
+    LAST_PARSED = data.requests || [];
+    renderParsedCards();
+  } catch (error) {
+    toast(error.message || 'Request parsing failed');
+  }
 }
 
 function renderParsedCards() {
@@ -1039,30 +1077,36 @@ function renderParsedCards() {
     const isCatalog = req.item_code && req.item_code !== 'OFF-CATALOG';
     const enoughStock = isCatalog && hasQty && usable !== null && usable >= parseFloat(qty);
 
+    const packOptions = Array.isArray(req.pack_info?.options) ? req.pack_info.options : [];
     const packHtml = req.pack_info?.ambiguous ? `
       <div style="margin-top:8px;padding:8px 10px;background:var(--warn-bg);border:1px solid #fde68a;border-radius:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span style="font-size:12px;font-weight:600;color:var(--warn);">Resolve '${req.pack_info.count} ${req.pack_info.container}':</span>
-        ${req.pack_info.options.map(opt => `<button class="btn btn-outline btn-sm" onclick="applyPack(${idx}, ${opt})">${opt} ${req.stock_unit}/${req.pack_info.container.replace(/s$/,'')} (= ${opt * req.pack_info.count} ${req.stock_unit})</button>`).join('')}
+        <span style="font-size:12px;font-weight:600;color:var(--warn);">Container size is not in the live catalog. Enter the total quantity in ${escapeHTML(req.stock_unit || 'stock units')}.</span>
+        ${packOptions.map(opt => `<button class="btn btn-outline btn-sm" onclick="applyPack(${idx}, ${opt})">${opt} ${escapeHTML(req.stock_unit)}/${escapeHTML(req.pack_info.container || 'container')}</button>`).join('')}
       </div>` : '';
+    const cannotAct = ['DUPLICATE', 'CANCELLED'].includes(req.status);
+    const actionHtml = cannotAct
+      ? `<span class="pill pill-warn">${escapeHTML(req.status)} — no stock action</span>`
+      : !isCatalog ? '<span class="pill pill-danger">Off-Catalog (Add to Master)</span>' :
+        !hasQty ? '<span class="pill pill-warn">Enter a stock-unit quantity</span>' :
+        !hasProj ? '<span class="pill pill-warn">Select or enter a project</span>' :
+        enoughStock         ? `<button class="btn btn-primary btn-sm" onclick="issueMaterial(${jsArg(req.item_code)}, ${parseFloat(qty)}, ${jsArg(req.project)}, ${jsArg(req.requester)})">Issue ${escapeHTML(qty)} ${escapeHTML(req.stock_unit)} Now</button>` :
+        `<span class="pill pill-danger">Shortage (${escapeHTML(usable)} &lt; ${escapeHTML(qty)})</span><button class="btn btn-danger btn-sm" onclick="draftPOFromReq(${jsArg(req.item_code)}, ${parseFloat(qty)}, ${jsArg(req.requester)}, ${jsArg(req.project)})">Draft PO for Shortage</button>`;
 
     return `<div style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-top:10px;background:#f8fafc;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;">
         <div style="flex:1;min-width:260px;">
           <strong><code>${escapeHTML(req.item_code)}</code> ${escapeHTML(req.item_name)}</strong>
+          <span class="pill pill-info">${escapeHTML(req.status || 'NEEDS_CLARIFICATION')}</span>
           ${req.expired_flag === 'EXPIRED' ? '<span class="pill pill-danger">EXPIRED LOT (0 USABLE)</span>' : ''}
           <div style="font-size:12px;color:var(--muted);margin-top:4px;">Live Usable SOH: <strong>${usable ?? 'N/A'} ${escapeHTML(req.stock_unit || '')}</strong> | Flags: ${escapeHTML(req.human_check || 'None')}</div>
           ${packHtml}
           <div style="display:grid;grid-template-columns:140px 160px;gap:10px;margin-top:10px;">
             <div><label style="font-size:11px;font-weight:600;color:var(--muted);">Confirm Qty (${escapeHTML(req.stock_unit || 'unit')})</label><input type="number" step="0.1" value="${hasQty ? qty : ''}" placeholder="Enter qty" onchange="setParsedField(${idx}, 'qty_stock_unit', parseFloat(this.value))" /></div>
-            <div><label style="font-size:11px;font-weight:600;color:var(--muted);">Confirm Project *</label><select onchange="setParsedField(${idx}, 'project', this.value)"><option value="">-- Select Project --</option>${['RD-101','RD-102','RD-103','RD-104','LAB-OVERHEAD'].map(p => `<option value="${p}" ${req.project===p?'selected':''}>${p}</option>`).join('')}</select></div>
+            <div><label style="font-size:11px;font-weight:600;color:var(--muted);">Confirm Project *</label><input list="known-projects-${idx}" value="${escapeHTML(req.project || '')}" placeholder="Select or enter project" onchange="setParsedField(${idx}, 'project', this.value)" /><datalist id="known-projects-${idx}">${(STATE.projects || []).map(project => `<option value="${escapeHTML(project)}"></option>`).join('')}</datalist></div>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
-          ${!isCatalog ? '<span class="pill pill-danger">Off-Catalog (Add to Master)</span>' :
-            !hasQty ? '<span class="pill pill-warn">Select Pack / Enter Qty</span>' :
-            !hasProj ? '<span class="pill pill-warn">Select Project to Issue</span>' :
-            enoughStock ? `<button class="btn btn-primary btn-sm" onclick="issueMaterial('${escapeHTML(req.item_code)}', ${parseFloat(qty)}, '${escapeHTML(req.project)}', '${escapeHTML(req.requester)}')">Issue ${qty} ${escapeHTML(req.stock_unit)} Now</button>` :
-            `<span class="pill pill-danger">Shortage (${usable} < ${qty})</span><button class="btn btn-danger btn-sm" onclick="draftPOFromReq('${escapeHTML(req.item_code)}', ${parseFloat(qty)}, '${escapeHTML(req.requester)}', '${escapeHTML(req.project)}')">Draft PO for Shortage</button>`}
+          ${actionHtml}
         </div>
       </div>
     </div>`;
@@ -1083,20 +1127,28 @@ function setParsedField(idx, field, val) {
   renderParsedCards();
 }
 
-async function draftPOFromReq(item_code, req_qty, requester, project) {
-  const r = await fetch('/api/draft_po', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({item_code, qty:req_qty, reason:`Shortage for ${requester} (${project}): requested ${req_qty}`})});
-  const res = await r.json();
-  if (!r.ok) return toast(res.error || 'Draft PO failed');
-  const refreshed = await refreshAfterMutation(res);
-  toast(`Drafted ${res.po_id} for ${item_code}!${refreshed ? '' : ' Reload before retrying.'}`);
+function draftPOFromReq(item_code, req_qty, requester, project) {
+  return submitMutation(
+    '/api/draft_po',
+    {
+      item_code,
+      qty: req_qty,
+      reason: `Shortage for ${requester} (${project}): requested ${req_qty}`
+    },
+    'Draft PO failed',
+    (result, refreshed) =>
+      `Drafted ${result.po_id} for ${item_code}!${refreshed ? '' : ' Reload before retrying.'}`
+  );
 }
 
-async function issueMaterial(item_code, qty, project, requester) {
-  const r = await fetch('/api/issue', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({item_code, qty, project, requester})});
-  const res = await r.json();
-  if (!r.ok) return toast(res.error || 'Issue failed');
-  const refreshed = await refreshAfterMutation(res);
-  toast(`Issued ${qty} of ${item_code} (${res.txn_id})${refreshed ? '' : ' Reload before retrying.'}`);
+function issueMaterial(item_code, qty, project, requester) {
+  return submitMutation(
+    '/api/issue',
+    {item_code, qty, project, requester},
+    'Issue failed',
+    (result, refreshed) =>
+      `Issued ${qty} of ${item_code} (${result.txn_id})${refreshed ? '' : ' Reload before retrying.'}`
+  );
 }
 
 function initQuoteSim() {
@@ -1139,7 +1191,8 @@ function renderQuoteSim() {
     const stockUnit = q['Stock Unit'] || q.stock_unit || '';
     const rateEx = parseFloat(q.Rate_Ex_GST ?? q.norm_rate_ex_gst) || 0;
     const matEx = +(rateEx * qty).toFixed(2);
-    const gst = +(matEx * 0.18).toFixed(2);
+    const rateIncl = parseFloat(q.Rate_Incl_GST ?? q.rate_incl_gst);
+    const gst = Number.isFinite(rateIncl) ? +((rateIncl - rateEx) * qty).toFixed(2) : 0;
     const total = +(matEx + gst).toFixed(2);
     const landed = parseFloat(q.Landed_Ex_GST_StdOrder) || 0;
     const masterRate = parseFloat(q.Last_Price_Ex_GST ?? q.master_last_price) || 0;
@@ -1161,33 +1214,33 @@ function renderQuoteSim() {
       <td>₹${landed.toLocaleString('en-IN')} · ${escapeHTML(leadTime ?? '—')} days · ${escapeHTML(payment)}</td>
     </tr>`;
   }).join('');
-  document.getElementById('sim-table').innerHTML = `<thead><tr><th>Vendor</th><th>MOQ / Pack</th><th>Rate (ex-GST)</th><th>Material (${qty})</th><th>18% GST</th><th>Est. Cash Outlay</th><th>vs Last Price</th><th>Landed / Lead / Payment</th></tr></thead><tbody>${rows || '<tr><td colspan="8" style="text-align:center;color:var(--muted)">No vendor quotes for this material.</td></tr>'}</tbody>`;
+  document.getElementById('sim-table').innerHTML = `<thead><tr><th>Vendor</th><th>MOQ / Pack</th><th>Rate (ex-GST)</th><th>Material (${qty})</th><th>GST (from quote)</th><th>Est. Cash Outlay</th><th>vs Last Price</th><th>Landed / Lead / Payment</th></tr></thead><tbody>${rows || '<tr><td colspan="8" style="text-align:center;color:var(--muted)">No vendor quotes for this material.</td></tr>'}</tbody>`;
 }
 
-async function approvePO(po_id) {
+function approvePO(po_id) {
   const actor = document.getElementById('role-select')?.value || 'Approver';
-  const r = await fetch('/api/approve_po', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ po_id, actor })
-  });
-  const res = await r.json();
-  if (res.error) return toast('Error: ' + res.error);
-  const refreshed = await refreshAfterMutation(res);
-  toast(`Marked ${po_id} approved in the demo database -> ${res.po_no}. Role labels are not verified approvals.` + (refreshed ? '' : ' Database write succeeded, but refresh failed; reload before retrying.'));
+  return submitMutation(
+    '/api/approve_po',
+    {po_id, actor},
+    'PO approval failed',
+    (result, refreshed) =>
+      `Marked ${po_id} approved in the database -> ${result.po_no}. Role labels are not verified approvals.` +
+      (refreshed ? '' : ' Database write succeeded, but refresh failed; reload before retrying.')
+  );
 }
 
-async function receiveGRN(po_id, hold = false) {
+function receiveGRN(po_id, hold = false) {
   const actor = document.getElementById('role-select')?.value || 'Stores - Manju';
   const inputEl = document.getElementById('grn-qty-' + po_id);
   const recv_qty = inputEl ? parseFloat(inputEl.value) : null;
-  const r = await fetch('/api/receive_grn', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ po_id, recv_qty, hold, actor })
-  });
-  const res = await r.json();
-  if (res.error) return toast('Error: ' + res.error);
-  const refreshed = await refreshAfterMutation(res);
-  toast(`Received ${res.recv} on ${po_id} (${res.txn_id})${hold ? ' — placed on QC HOLD (Book↑, Usable unchanged)' : ' — Stock updated!'}` + (refreshed ? '' : ' Database write succeeded, but refresh failed; reload before retrying.'));
+  return submitMutation(
+    '/api/receive_grn',
+    {po_id, recv_qty, hold, actor},
+    'Goods receipt failed',
+    (result, refreshed) =>
+      `Received ${result.recv} on ${po_id} (${result.txn_id})${hold ? ' — placed on QC HOLD (Book↑, Usable unchanged)' : ' — Stock updated!'}` +
+      (refreshed ? '' : ' Database write succeeded, but refresh failed; reload before retrying.')
+  );
 }
 
 async function resetDemo() {
@@ -1196,6 +1249,5 @@ async function resetDemo() {
 
 loadState();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a63a6665a9418fe0',t:'MTc5NjIxNTIyNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a63a6665a9418fe0',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>

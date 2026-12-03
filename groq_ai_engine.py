@@ -7,86 +7,65 @@ Uses Groq Chat Completions API (OpenAI-compatible) with:
   - SHA-256 input-hash disk cache for 100% repeatability on identical inputs.
 """
 
-import os
 import json
 import hashlib
 import urllib.request
-import urllib.error
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-CACHE_DIR = Path("/home/user/nusynthtech/cache_groq")
-CACHE_DIR.mkdir(parents=True, exist_ok=True)
+from config import CACHE_DIR, DEFAULT_MODEL
 
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
 
-LAB_REQUEST_SYSTEM_PROMPT = """You are a deterministic chemical R&D inventory parser for NuSynthTech.
-Reference date ("today"): 2026-12-01 (Tuesday).
-Convert messy lab WhatsApp messages into strict JSON.
+LAB_REQUEST_SYSTEM_PROMPT = """You are a chemical R&D inventory parser for NuSynthTech.
+Convert messy lab WhatsApp messages into strict JSON using the live inventory catalog and known projects supplied below.
 
 Rules:
-1. Map item names/aliases (DCM/MDC -> SOL-001, K2CO3/pot carbonate -> REA-001, THF -> SOL-006, MeOH -> SOL-002, EA -> SOL-004, Silica gel -> REA-018, Pd/C 10% -> REA-013, ACN -> SOL-009, Thionyl chloride -> REA-010, TLC plates -> CON-003, Toluene -> SOL-005, Hydrazine hydrate -> REA-020, Nitrile gloves M -> CON-001, Nitrile gloves L -> CON-002).
-2. If an item is NOT in Item Master (e.g., Celite, CDCl3), set item_code = "OFF-CATALOG" and add a human_check flag.
-3. Convert all quantities to the Item Master stock unit (g -> kg / 1000; mL -> L / 1000). If ambiguous (e.g. "1 bottle", "same as last week", "10 g ampoules"), set qty_stock_unit = null and add a human_check flag.
-4. Normalize project codes to RD-101..RD-104. If missing, set project = null and flag.
-5. Resolve relative dates against message timestamp & today=2026-12-01 (Tue):
-   - "28-Nov ... tomorrow morning" -> "2026-11-29"
-   - "28-Nov ... Monday tak" -> "2026-11-30"
-   - "30-Nov ... next Thursday" -> "2026-12-03" (or flag if ambiguous between 3-Dec and 10-Dec)
-6. Detect duplicates (e.g. Rohit repeating Anitha's request) and cancellations (e.g. Rohit cancelling THF).
+1. Select an item only from the supplied catalog. Match common names and aliases to catalog items; otherwise use item_code = "OFF-CATALOG" and explain in human_check.
+2. Use the stock_unit supplied for the matched item. Convert quantities only when the conversion is unambiguous. For unknown pack sizes or unclear quantities, set qty_stock_unit = null and explain in human_check.
+3. Extract project codes as written. If absent, set project = null and add a human_check flag. Known projects are reference data, not an exhaustive allow-list; flag an unrecognized project for review.
+4. Resolve relative dates using the current date and any timestamp contained in the message. If ambiguous, set needed_by = null and explain in human_check.
+5. Detect duplicate requests and cancellations. Preserve the message ID for every extracted line.
 
 Return ONLY valid JSON:
 {
   "requests": [
     {
-      "msg_id": 1,
-      "requester": "Anitha",
-      "item_code": "SOL-001",
-      "item_name": "Dichloromethane",
-      "qty_stock_unit": 2.0,
-      "stock_unit": "L",
-      "project": "RD-101",
-      "needed_by": "2026-11-29",
+      "msg_id": "message id",
+      "requester": "requester name",
+      "item_code": "catalog code or OFF-CATALOG",
+      "item_name": "catalog item name or supplied name",
+      "qty_stock_unit": null,
+      "stock_unit": "catalog stock unit",
+      "project": null,
+      "needed_by": null,
       "status": "ACTIVE | DUPLICATE | CANCELLED | NEEDS_CLARIFICATION",
-      "human_check": "string or empty"
+      "human_check": "explanation or empty"
     }
   ]
-}"""
+}
 
-VENDOR_QUOTE_SYSTEM_PROMPT = """You are a deterministic chemical procurement analyst for NuSynthTech.
-Extract all line items from raw vendor quotes (email, WhatsApp, website screenshot, PDF) into strict JSON.
+Current date: {today}
+Known project codes: {projects}
+Live inventory catalog (item_code, item_name, stock_unit):
+{catalog}"""
 
-Rules:
-1. Extract vendor_name, quote_id, quote_date, item_code, raw_price, raw_unit, gst_included (boolean), pack_size, moq, freight_terms, lead_time_days, payment_terms.
-2. Do NOT do final division/density math in prose—extract exact numeric fields so Python computes exact ex-GST Rs/stock_unit and landed cost deterministically.
 
-Return ONLY valid JSON:
-{
-  "quote_lines": [
-    {
-      "quote_id": "Q1",
-      "vendor_code": "V01",
-      "vendor_name": "Sai Chem Traders",
-      "item_code": "SOL-002",
-      "raw_price_rs": 82.0,
-      "price_basis_qty": 1.0,
-      "price_basis_unit": "L",
-      "gst_included": false,
-      "gst_rate_pct": 18.0,
-      "pack_size": "2.5 L amber bottle",
-      "moq_note": "None (MOV Rs 10,000)",
-      "freight_rs": 600.0,
-      "freight_free_above_rs": 25000.0,
-      "lead_time_days": 3,
-      "payment_terms": "100% Advance"
-    }
-  ]
-}"""
+def build_lab_request_system_prompt(
+    today: str, catalog: list, projects: list
+) -> str:
+    return (
+        LAB_REQUEST_SYSTEM_PROMPT.replace("{today}", today)
+        .replace("{projects}", json.dumps(projects, ensure_ascii=False))
+        .replace("{catalog}", json.dumps(catalog, ensure_ascii=False))
+    )
+
+
 
 
 def _cache_key(system_prompt: str, user_prompt: str, model: str) -> str:
-    h = hashlib.sha256(f"{model}||{system_prompt}||{user_prompt}".encode("utf-8")).hexdigest()
+    h = hashlib.sha256(
+        f"{model}||{system_prompt}||{user_prompt}".encode("utf-8")
+    ).hexdigest()
     return h
 
 
@@ -102,6 +81,8 @@ def call_groq_json(
     cache_file = CACHE_DIR / f"{key}.json"
     if use_cache and cache_file.exists():
         return json.loads(cache_file.read_text(encoding="utf-8"))
+
+    import os
 
     token = api_key or os.environ.get("GROQ_API_KEY", "").strip()
     if not token:
@@ -133,5 +114,6 @@ def call_groq_json(
         parsed = json.loads(content)
 
     if use_cache:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
         cache_file.write_text(json.dumps(parsed, indent=2), encoding="utf-8")
     return parsed

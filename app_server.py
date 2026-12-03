@@ -9,17 +9,18 @@ import os
 import re
 import urllib.request
 import urllib.error
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import date, timedelta
 from http.server import HTTPServer, BaseHTTPRequestHandler
-from pathlib import Path
 from urllib.parse import urlparse
 
-from groq_ai_engine import call_groq_json, LAB_REQUEST_SYSTEM_PROMPT
+from config import BASE_DIR, today_str
+from groq_ai_engine import (
+    DEFAULT_MODEL,
+    build_lab_request_system_prompt,
+    call_groq_json,
+)
 
-BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
-TODAY_STR = datetime.now(ZoneInfo("Asia/Kolkata")).date().isoformat()
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
 # This key is server-only. It must be the project's service-role/secret key; never put it in HTML.
@@ -156,107 +157,148 @@ def load_state_from_db() -> dict:
         "unit": row.get("unit") or "", "project": row.get("project_or_po") or "",
         "by": row.get("actor") or "Unknown",
     } for row in txn_rows]
+    projects = sorted({
+        str(row.get("project")).strip()
+        for row in request_rows
+        if row.get("project") and str(row.get("project")).strip()
+    }, key=str.casefold)
 
     return {
-        "today": TODAY_STR, "inventory": inventory, "draft_pos": draft_pos, "open_pos": open_pos,
+        "today": today_str(), "projects": projects,
+        "inventory": inventory, "draft_pos": draft_pos, "open_pos": open_pos,
         "requests": requests, "quotes": quotes, "live_txns": live_txns,
     }
 
 
-PACK_SIZE_RULES = {
-    "bottle": {"options": [2.5], "unit": "L", "ambiguous": False},
-    "bottles": {"options": [2.5], "unit": "L", "ambiguous": False},
-    "drum": {"options": [200.0], "unit": "L", "ambiguous": False},
-    "drums": {"options": [200.0], "unit": "L", "ambiguous": False},
-    "bag": {"options": [25.0], "unit": "kg", "ambiguous": False},
-    "bags": {"options": [25.0], "unit": "kg", "ambiguous": False},
-    "carboy": {"options": [25.0], "unit": "L", "ambiguous": False},
-    "tin": {"options": [5.0, 20.0], "unit": "L", "ambiguous": True},
-    "tins": {"options": [5.0, 20.0], "unit": "L", "ambiguous": True},
-    "can": {"options": [5.0, 20.0], "unit": "L", "ambiguous": True},
-    "cans": {"options": [5.0, 20.0], "unit": "L", "ambiguous": True},
-}
+def _normalized_text(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(value).lower()).strip()
 
 
-def fallback_parse_whatsapp(message: str, requester: str, inventory: list) -> dict:
-    """Deterministic fallback parser with container/pack-size & missing-data detection."""
+def _match_catalog_item(message: str, inventory: list):
+    normalized_message = f" {_normalized_text(message)} "
+    candidates = []
+    for item in inventory:
+        for field in ("Item Code", "Item Name"):
+            label = item.get(field)
+            normalized_label = _normalized_text(label) if label else ""
+            if normalized_label:
+                candidates.append((len(normalized_label), normalized_label, item))
+    for _, label, item in sorted(candidates, reverse=True, key=lambda row: row[0]):
+        if f" {label} " in normalized_message:
+            return item
+    return None
+
+
+def _extract_project(message: str, known_projects: list):
+    normalized_message = f" {_normalized_text(message)} "
+    for project in sorted(known_projects, key=len, reverse=True):
+        if f" {_normalized_text(project)} " in normalized_message:
+            return project
+    match = re.search(
+        r"\b(?:project|for)\s+([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\b",
+        message,
+        re.IGNORECASE,
+    )
+    return match.group(1).upper() if match else None
+
+
+def fallback_parse_whatsapp(
+    message: str, requester: str, inventory: list, known_projects=None
+) -> dict:
+    """Conservative parser using the current database catalog, never static SKU data."""
+    known_projects = known_projects or []
+    item = _match_catalog_item(message, inventory)
+    item_code = item.get("Item Code") if item else "OFF-CATALOG"
+    item_name = item.get("Item Name") if item else "Unknown / Off-Catalog"
+    stock_unit = item.get("Unit", "") if item else ""
     text = message.lower()
-    alias_map = {
-        "dcm": "SOL-001", "mdc": "SOL-001", "dichloromethane": "SOL-001",
-        "meoh": "SOL-002", "methanol": "SOL-002",
-        "ethanol": "SOL-003", "ethyl acetate": "SOL-004", "etoac": "SOL-004", " ea ": "SOL-004",
-        "toluene": "SOL-005", "toluol": "SOL-005",
-        "thf": "SOL-006", "tetrahydrofuran": "SOL-006",
-        "acetone": "SOL-007", "hexane": "SOL-008", "acn": "SOL-009", "acetonitrile": "SOL-009",
-        "dmf": "SOL-010", "dmso": "SOL-011", "ipa": "SOL-012", "chloroform": "SOL-013",
-        "k2co3": "REA-001", "potassium carbonate": "REA-001", "pot carbonate": "REA-001",
-        "naoh": "REA-002", "hcl": "REA-004", "h2so4": "REA-005", "triethylamine": "REA-007",
-        "nabh4": "REA-008", "pocl3": "REA-009", "thionyl chloride": "REA-010",
-        "pd/c": "REA-013", "palladium": "REA-013", "silica": "REA-018", "hydrazine": "REA-020",
-        "gloves medium": "CON-001", "nitrile gloves medium": "CON-001", "gloves m": "CON-001",
-        "gloves large": "CON-002", "tlc": "CON-003", "pipettes": "CON-006",
-    }
-    found_code = "OFF-CATALOG"
-    for k, v in alias_map.items():
-        if k in f" {text} ":
-            found_code = v
-            break
-
-    inv_item = next((x for x in inventory if x["Item Code"] == found_code), None)
-    stock_unit = inv_item["Unit"] if inv_item else ""
-    item_name = inv_item["Item Name"] if inv_item else "Unknown / Off-Catalog"
-
-    # Check standard units first, then container/pack units (tin, bottle, drum, bag, can)
-    m_std = re.search(r"(\d+(?:\.\d+)?)\s*(ml|l|g|kg|box|boxes|pack|packs|nos)\b", text)
-    m_pack = re.search(r"(\d+(?:\.\d+)?)\s*(tins?|bottles?|drums?|bags?|carboy|cans?)\b", text)
-
-    qty_val = None
-    pack_info = None
     flags = []
 
-    if m_std:
-        qty_val = float(m_std.group(1))
-        raw_u = m_std.group(2)
-        if raw_u == "ml" and stock_unit == "L":
-            qty_val = round(qty_val / 1000.0, 4)
-        elif raw_u == "g" and stock_unit == "kg":
-            qty_val = round(qty_val / 1000.0, 4)
-    elif m_pack:
-        p_count = float(m_pack.group(1))
-        p_word = m_pack.group(2)
-        rule = PACK_SIZE_RULES[p_word]
-        if not rule["ambiguous"]:
-            qty_val = round(p_count * rule["options"][0], 3)
-            pack_info = {"count": p_count, "container": p_word, "options": rule["options"], "ambiguous": False}
-            flags.append(f"Auto-converted {p_count:g} {p_word} × {rule['options'][0]:g} {rule['unit']} = {qty_val:g} {rule['unit']} (verify)")
+    quantity_match = re.search(
+        r"(\d+(?:\.\d+)?)\s*(millilit(?:er|re)s?|ml|lit(?:er|re)s?|l|"
+        r"kilograms?|kg|grams?|g|boxes?|packs?|nos?)\b",
+        text,
+    )
+    qty_val = None
+    if quantity_match and item:
+        qty_val = float(quantity_match.group(1))
+        raw_unit = quantity_match.group(2).lower()
+        unit_aliases = {
+            "milliliter": "ml", "milliliters": "ml",
+            "millilitre": "ml", "millilitres": "ml",
+            "liter": "l", "liters": "l", "litre": "l", "litres": "l",
+            "kilogram": "kg", "kilograms": "kg",
+            "gram": "g", "grams": "g",
+            "box": "box", "boxes": "box", "pack": "pack", "packs": "pack",
+            "no": "nos", "nos": "nos",
+        }
+        source_unit = unit_aliases.get(raw_unit, raw_unit)
+        target_unit = _normalized_text(stock_unit)
+        if source_unit == target_unit:
+            pass
+        elif source_unit == "ml" and target_unit == "l":
+            qty_val /= 1000.0
+        elif source_unit == "g" and target_unit == "kg":
+            qty_val /= 1000.0
         else:
             qty_val = None
-            pack_info = {"count": p_count, "container": p_word, "options": rule["options"], "ambiguous": True}
-            flags.append(f"Ambiguous container '{p_count:g} {p_word}' — select pack size ({' or '.join(str(int(o))+' '+rule['unit'] for o in rule['options'])})")
+            flags.append(
+                f"Cannot safely convert {raw_unit} to database stock unit {stock_unit}"
+            )
 
-    m_proj = re.search(r"(?:rd|r&d)[-\s]?(10[1-4])|\b(10[1-4])\b", text)
-    proj = f"RD-{m_proj.group(1) or m_proj.group(2)}" if m_proj else None
+    container_match = re.search(
+        r"(\d+(?:\.\d+)?)\s*(bottles?|drums?|bags?|carboys?|tins?|cans?|"
+        r"ampoules?|ampules?)\b",
+        text,
+    )
+    pack_info = None
+    if qty_val is None and container_match:
+        pack_info = {
+            "count": float(container_match.group(1)),
+            "container": container_match.group(2),
+            "options": [],
+            "ambiguous": True,
+        }
+        flags.append(
+            "Container size is not present in the database; enter the total quantity"
+        )
+    elif qty_val is None and not quantity_match:
+        flags.append("Quantity missing or ambiguous; enter a stock-unit quantity")
 
-    if found_code == "OFF-CATALOG":
-        flags.append("Off-catalog item — verify Item Master")
-    if qty_val is None and not pack_info:
-        flags.append("Quantity missing — enter manually before issuing")
-    if not proj:
-        flags.append("Missing Project code — select before issuing")
+    project = _extract_project(message, known_projects)
+    if not project:
+        flags.append("Project missing; select or enter a project")
+    elif known_projects and project not in known_projects:
+        flags.append("Project is not in saved request history; verify before issue")
+    if not item:
+        flags.append("Item not matched to the live catalog; verify Item Master")
+
+    needed_by = None
+    explicit_date = re.search(r"\b\d{4}-\d{2}-\d{2}\b", message)
+    if explicit_date:
+        needed_by = explicit_date.group(0)
+    elif re.search(r"\btomorrow\b", text):
+        needed_by = (
+            date.fromisoformat(today_str()) + timedelta(days=1)
+        ).isoformat()
+    elif re.search(r"\btoday\b", text):
+        needed_by = today_str()
+    elif re.search(r"\b(next|by)\s+\w+", text):
+        flags.append("Relative date needs confirmation")
 
     return {
-        "engine": "deterministic_fallback (add GROQ_API_KEY for live Groq LLM)",
+        "engine": "database_catalog_fallback",
         "requests": [{
-            "msg_id": 99,
-            "requester": requester or "Lab Scientist",
-            "item_code": found_code,
+            "msg_id": None,
+            "requester": requester or "Scientist",
+            "item_code": item_code,
             "item_name": item_name,
             "qty_stock_unit": qty_val,
             "stock_unit": stock_unit,
-            "project": proj,
-            "needed_by": TODAY_STR,
+            "project": project,
+            "needed_by": needed_by,
             "pack_info": pack_info,
-            "status": "ACTIVE" if (found_code != "OFF-CATALOG" and qty_val is not None) else "NEEDS_CLARIFICATION",
+            "status": "ACTIVE" if item and qty_val is not None else "NEEDS_CLARIFICATION",
             "human_check": "; ".join(flags),
         }]
     }
@@ -335,19 +377,35 @@ class AppHandler(BaseHTTPRequestHandler):
             msg = str(body.get("message", "")).strip()
             requester = str(body.get("requester", "Scientist")).strip() or "Scientist"
             api_key = str(body.get("groq_api_key", "")).strip() or os.environ.get("GROQ_API_KEY", "").strip()
+            today = today_str()
             if api_key:
                 try:
+                    catalog = [
+                        {
+                            "item_code": item["Item Code"],
+                            "item_name": item["Item Name"],
+                            "stock_unit": item["Unit"],
+                        }
+                        for item in state["inventory"]
+                    ]
+                    system_prompt = build_lab_request_system_prompt(
+                        today, catalog, state["projects"]
+                    )
                     res = call_groq_json(
-                        LAB_REQUEST_SYSTEM_PROMPT,
-                        f"Message from {requester} on {TODAY_STR}: {msg}",
+                        system_prompt,
+                        f"Message from {requester} on {today}: {msg}",
                         api_key=api_key,
                     )
-                    res["engine"] = "Groq API (llama-3.3-70b-versatile, temp=0, seed=42)"
+                    res["engine"] = f"Groq API ({DEFAULT_MODEL}, temp=0, seed=42)"
                 except Exception as exc:
-                    res = fallback_parse_whatsapp(msg, requester, state["inventory"])
+                    res = fallback_parse_whatsapp(
+                        msg, requester, state["inventory"], state["projects"]
+                    )
                     res["engine"] = f"Fallback (Groq error: {str(exc)[:80]})"
             else:
-                res = fallback_parse_whatsapp(msg, requester, state["inventory"])
+                res = fallback_parse_whatsapp(
+                    msg, requester, state["inventory"], state["projects"]
+                )
 
             inv_map = {x["Item Code"]: x for x in state["inventory"]}
             for request in res.get("requests", []):
@@ -384,7 +442,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 result = sb_rpc("nusynth_draft_po", {
                     "p_item_code": str(body.get("item_code", "")),
                     "p_qty": float(qty) if qty not in (None, "") else None,
-                    "p_expected_date": TODAY_STR,
+                    "p_expected_date": today_str(),
                     "p_reason": str(body.get("reason") or "Manual PO drafted from WhatsApp request"),
                 })
                 self._send_mutation_result({"ok": True, "po_id": result.get("po_id")})
