@@ -162,14 +162,15 @@
   .settings-link:hover { border-color: #9dcab4; background: #f7fbf8; }
   .settings-link strong { color: #263545; font-size: 12px; }
   .settings-link span { color: var(--muted); font-size: 10px; }
-  .project-open-button { padding: 0; border: 0; background: transparent; color: #14785d; font-size: 11px; font-weight: 700; text-align: left; cursor: pointer; }
-  .project-open-button:hover { color: #075c47; text-decoration: underline; }
+  .project-open-button, .vendor-open-button { padding: 0; border: 0; background: transparent; color: #14785d; font-size: 11px; font-weight: 700; text-align: left; cursor: pointer; }
+  .project-open-button:hover, .vendor-open-button:hover { color: #075c47; text-decoration: underline; }
   .project-detail-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
   .project-detail-toolbar span { color: var(--muted); font-size: 10px; font-weight: 600; }
   .project-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .project-detail-header h2 { margin: 0 0 4px; font-size: 18px; }
   .project-detail-header p { margin: 0; color: var(--muted); font-size: 10px; }
   .project-detail-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
+  .vendor-detail-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .project-detail-stat { padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfd; }
   .project-detail-stat strong, .project-detail-stat span { display: block; }
   .project-detail-stat strong { color: #243444; font-size: 16px; }
@@ -475,6 +476,7 @@
     <div class="section-tabs" role="tablist" aria-label="Inventory views">
       <button id="inv-tab-stock" class="section-tab active" role="tab" aria-selected="true" onclick="showInventoryView('stock')">Master Stock</button>
       <button id="inv-tab-transactions" class="section-tab" role="tab" aria-selected="false" onclick="showInventoryView('transactions')">Transaction Log</button>
+      <button id="inv-tab-vendors" class="section-tab" role="tab" aria-selected="false" onclick="showInventoryView('vendors')">Vendors</button>
     </div>
     <div id="inventory-stock-view">
       <div class="card">
@@ -489,6 +491,21 @@
       <div class="card">
         <h2>Transaction Log (Issues & GRNs from this App)</h2>
         <div class="scroll"><table id="live-txns-table"></table></div>
+      </div>
+    </div>
+    <div id="inventory-vendors-view" class="hidden">
+      <div id="vendor-list-view">
+        <div class="card">
+          <h2>Vendors <input id="vendor-search" placeholder="Search vendors..." style="width:190px" oninput="renderVendorDirectory()" /></h2>
+          <div class="scroll"><table id="vendor-list-table"></table></div>
+        </div>
+      </div>
+      <div id="vendor-detail-view" class="hidden">
+        <div class="project-detail-toolbar">
+          <button class="btn btn-outline btn-sm" type="button" onclick="backToVendorList()">← All vendors</button>
+          <span>Vendor detail</span>
+        </div>
+        <div id="vendor-detail" class="card" aria-live="polite"></div>
       </div>
     </div>
   </section>
@@ -528,6 +545,7 @@
 <script>
 let STATE = null;
 let SELECTED_PROJECT = null;
+let SELECTED_VENDOR = null;
 
 function toast(msg) {
   const el = document.getElementById('toast');
@@ -587,13 +605,21 @@ function openInventoryFilter(filter) {
 
 function showInventoryView(view) {
   const transactions = view === 'transactions';
-  document.getElementById('inventory-stock-view').classList.toggle('hidden', transactions);
+  const vendors = view === 'vendors';
+  document.getElementById('inventory-stock-view').classList.toggle('hidden', transactions || vendors);
   document.getElementById('inventory-transactions-view').classList.toggle('hidden', !transactions);
-  document.getElementById('inv-tab-stock').classList.toggle('active', !transactions);
+  document.getElementById('inventory-vendors-view').classList.toggle('hidden', !vendors);
+  document.getElementById('inv-tab-stock').classList.toggle('active', !transactions && !vendors);
   document.getElementById('inv-tab-transactions').classList.toggle('active', transactions);
-  document.getElementById('inv-tab-stock').setAttribute('aria-selected', String(!transactions));
+  document.getElementById('inv-tab-vendors').classList.toggle('active', vendors);
+  document.getElementById('inv-tab-stock').setAttribute('aria-selected', String(!transactions && !vendors));
   document.getElementById('inv-tab-transactions').setAttribute('aria-selected', String(transactions));
-  if (transactions) document.getElementById('breadcrumb-title').textContent = 'Inventory / Transaction Log';
+  document.getElementById('inv-tab-vendors').setAttribute('aria-selected', String(vendors));
+  document.getElementById('breadcrumb-title').textContent = transactions
+    ? 'Inventory / Transaction Log'
+    : vendors ? (SELECTED_VENDOR ? `Inventory / Vendors / ${findVendor(SELECTED_VENDOR)?.name || ''}` : 'Inventory / Vendors')
+      : 'Inventory';
+  if (vendors) renderVendorDirectory();
 }
 
 function openInventoryView(view) {
@@ -823,6 +849,7 @@ function renderAll() {
   renderPOs();
   renderInventory();
   renderQuotes();
+  renderVendorDirectory();
   renderSettingsMasters();
   initQuoteSim();
 }
@@ -1220,6 +1247,155 @@ function renderQuotes() {
       <td style="font-size:12px">${escapeHTML(q.MOQ_Pack)}</td>
       <td style="font-size:12px">${escapeHTML(q.Payment)}</td>
     </tr>`).join('') + '</tbody>';
+}
+
+function buildVendorDirectory() {
+  const vendors = new Map();
+  const byCode = new Map();
+  const byName = new Map();
+  const normalize = value => String(value ?? '').trim().toLocaleLowerCase();
+
+  function addVendor(name, code) {
+    const displayName = String(name ?? '').trim();
+    const vendorCode = String(code ?? '').trim();
+    const nameKey = normalize(displayName);
+    const codeKey = normalize(vendorCode);
+    if (!nameKey && !codeKey) return null;
+
+    let vendor = codeKey ? byCode.get(codeKey) : (nameKey && byName.get(nameKey));
+    if (!vendor) {
+      const id = codeKey ? `code:${codeKey}` : `name:${nameKey}`;
+      vendor = {id, name:displayName || vendorCode, codes:new Set(), preferredItems:new Map(), quotes:[], orders:[]};
+      vendors.set(id, vendor);
+    }
+    if (vendorCode) {
+      vendor.codes.add(vendorCode);
+      byCode.set(codeKey, vendor);
+    }
+    if (displayName) {
+      if (!vendor.name || normalize(vendor.name) === codeKey) vendor.name = displayName;
+      if (!byName.has(nameKey)) byName.set(nameKey, vendor);
+      else if (byName.get(nameKey) !== vendor) byName.set(nameKey, null);
+    }
+    return vendor;
+  }
+
+  STATE.inventory.forEach(item => {
+    const vendor = addVendor(item['Vendor Name'], item.Preferred_Vendor);
+    if (vendor && item['Item Code']) vendor.preferredItems.set(item['Item Code'], item);
+  });
+  [...STATE.draft_pos, ...STATE.open_pos].forEach(order => {
+    const vendor = addVendor(order.vendor_name, order.vendor_code);
+    if (vendor) vendor.orders.push(order);
+  });
+  STATE.quotes.forEach(quote => {
+    const vendor = addVendor(quote.Vendor);
+    if (vendor) vendor.quotes.push(quote);
+  });
+
+  return [...vendors.values()].sort((left, right) => left.name.localeCompare(right.name));
+}
+
+function findVendor(id) {
+  return buildVendorDirectory().find(vendor => vendor.id === id) || null;
+}
+
+function selectVendor(id) {
+  if (!findVendor(id)) return;
+  SELECTED_VENDOR = id;
+  showInventoryView('vendors');
+}
+
+function backToVendorList() {
+  SELECTED_VENDOR = null;
+  renderVendorDirectory();
+  document.getElementById('breadcrumb-title').textContent = 'Inventory / Vendors';
+}
+
+function renderVendorDirectory() {
+  if (!STATE) return;
+  const vendors = buildVendorDirectory();
+  const query = document.getElementById('vendor-search')?.value.trim().toLowerCase() || '';
+  const filtered = vendors.filter(vendor =>
+    [vendor.name, ...vendor.codes].some(value => value.toLowerCase().includes(query))
+  );
+  const selectedVendor = vendors.find(vendor => vendor.id === SELECTED_VENDOR);
+  if (!selectedVendor) SELECTED_VENDOR = null;
+
+  const rows = filtered.map(vendor => `<tr>
+    <td><button class="vendor-open-button" type="button" onclick="selectVendor(${jsArg(vendor.id)})">${escapeHTML(vendor.name)}</button></td>
+    <td>${vendor.codes.size ? [...vendor.codes].map(code => `<span class="pill pill-info">${escapeHTML(code)}</span>`).join(' ') : '—'}</td>
+    <td>${vendor.preferredItems.size}</td>
+    <td>${vendor.quotes.length}</td>
+    <td>${vendor.orders.length}</td>
+  </tr>`).join('');
+  const emptyMessage = query ? 'No vendors match this search.' : 'No vendor records are available.';
+  document.getElementById('vendor-list-table').innerHTML = `<thead><tr><th>Vendor</th><th>Vendor Code</th><th>Preferred Items</th><th>Quotes</th><th>Current POs</th></tr></thead><tbody>${rows || `<tr><td colspan="5" style="text-align:center;color:var(--muted)">${emptyMessage}</td></tr>`}</tbody>`;
+
+  const listView = document.getElementById('vendor-list-view');
+  const detailView = document.getElementById('vendor-detail-view');
+  if (selectedVendor) {
+    listView.classList.add('hidden');
+    detailView.classList.remove('hidden');
+    document.getElementById('vendor-detail').innerHTML = renderVendorDetail(selectedVendor);
+    document.getElementById('breadcrumb-title').textContent = `Inventory / Vendors / ${selectedVendor.name}`;
+  } else {
+    listView.classList.remove('hidden');
+    detailView.classList.add('hidden');
+    document.getElementById('vendor-detail').innerHTML = '';
+  }
+}
+
+function renderVendorDetail(vendor) {
+  const items = [...vendor.preferredItems.values()].sort((left, right) =>
+    String(left['Item Code']).localeCompare(String(right['Item Code']))
+  );
+  const itemRows = items.map(item => `<tr>
+    <td><code>${escapeHTML(item['Item Code'])}</code> ${escapeHTML(item['Item Name'])}</td>
+    <td>${escapeHTML(item.Unit)}</td>
+    <td>${escapeHTML(item.Usable_SOH)}</td>
+    <td>${escapeHTML(item.Reorder_Level)}</td>
+    <td>${escapeHTML(item.Last_Price)}</td>
+  </tr>`).join('');
+  const quoteRows = vendor.quotes.map(quote => `<tr>
+    <td><code>${escapeHTML(quote['Item Code'])}</code> ${escapeHTML(quote['Item Name'])}</td>
+    <td>${escapeHTML(quote.Quote || '—')}</td>
+    <td>${escapeHTML(quote.Rate_Ex_GST)} / ${escapeHTML(quote['Stock Unit'])}</td>
+    <td>${escapeHTML(quote.Landed_Ex_GST_StdOrder)}</td>
+    <td>${escapeHTML(quote.MOQ_Pack || '—')}</td>
+    <td>${escapeHTML(quote.Lead_Time_Days || '—')}</td>
+    <td>${escapeHTML(quote.Payment || '—')}</td>
+  </tr>`).join('');
+  const orderRows = vendor.orders.map(order => `<tr>
+    <td>${escapeHTML(order.po_id)}</td>
+    <td><span class="pill ${order.status === 'DRAFT' ? 'pill-info' : 'pill-warn'}">${escapeHTML(order.status)}</span></td>
+    <td><code>${escapeHTML(order.item_code)}</code> ${escapeHTML(order.item_name)}</td>
+    <td>${escapeHTML(order.qty)} ${escapeHTML(order.unit)}</td>
+    <td>${escapeHTML(order.pending_qty)} ${escapeHTML(order.unit)}</td>
+    <td>${escapeHTML(order.expected_date)}</td>
+    <td>${escapeHTML(order.total_ex_gst)}</td>
+  </tr>`).join('');
+
+  return `<div class="project-detail-header">
+    <div><p class="eyebrow">Inventory / Vendors</p><h2>${escapeHTML(vendor.name)}</h2><p>${vendor.codes.size ? `Vendor code${vendor.codes.size > 1 ? 's' : ''}: ${[...vendor.codes].map(escapeHTML).join(', ')}` : 'Vendor records from quotes and procurement'}</p></div>
+  </div>
+  <div class="project-detail-metrics vendor-detail-metrics">
+    <div class="project-detail-stat"><strong>${items.length}</strong><span>Preferred catalog items</span></div>
+    <div class="project-detail-stat"><strong>${vendor.quotes.length}</strong><span>Quote records</span></div>
+    <div class="project-detail-stat"><strong>${vendor.orders.length}</strong><span>Current draft/open POs</span></div>
+  </div>
+  <section class="project-detail-section">
+    <h3>Preferred inventory items</h3>
+    <div class="scroll"><table><thead><tr><th>Item</th><th>Unit</th><th>Usable Stock</th><th>Reorder Level</th><th>Last Price</th></tr></thead><tbody>${itemRows || '<tr><td colspan="5">No preferred inventory items recorded.</td></tr>'}</tbody></table></div>
+  </section>
+  <section class="project-detail-section">
+    <h3>Vendor quotes</h3>
+    <div class="scroll"><table><thead><tr><th>Item</th><th>Quote</th><th>Rate (ex-GST)</th><th>Landed</th><th>MOQ / Pack</th><th>Lead Days</th><th>Payment</th></tr></thead><tbody>${quoteRows || '<tr><td colspan="7">No quotes recorded.</td></tr>'}</tbody></table></div>
+  </section>
+  <section class="project-detail-section">
+    <h3>Current purchase orders</h3>
+    <div class="scroll"><table><thead><tr><th>PO</th><th>Status</th><th>Item</th><th>Ordered</th><th>Pending</th><th>Expected</th><th>Total (ex-GST)</th></tr></thead><tbody>${orderRows || '<tr><td colspan="7">No draft or open purchase orders.</td></tr>'}</tbody></table></div>
+  </section>`;
 }
 
 let LAST_PARSED = [];

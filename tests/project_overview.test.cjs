@@ -27,7 +27,7 @@ function createDashboard() {
     addEventListener(){}
   };
   const app = new Function('document','fetch','window','setTimeout','console',
-    code.replace(/loadState\(\);\s*$/, 'return {renderProjectOverview, selectProject, backToProjects, setState(value){STATE=value}};')
+    code.replace(/loadState\(\);\s*$/, 'return {renderProjectOverview, selectProject, backToProjects, renderVendorDirectory, selectVendor, backToVendorList, setState(value){STATE=value}};')
   )(document, async()=>{}, {addEventListener(){}}, ()=>{}, {error(){}});
   return {app, nodes};
 }
@@ -75,4 +75,75 @@ test('selecting a project shows its requesters, requests and item-based supplier
   app.backToProjects();
   assert.equal(nodes.get('project-list-view').classList.contains('hidden'), false);
   assert.equal(nodes.get('project-detail-view').classList.contains('hidden'), true);
+});
+
+test('vendor directory merges matching codes and names, then shows recorded detail context', () => {
+  const {app, nodes} = createDashboard();
+  app.setState({
+    inventory: [
+      {'Item Code':'RAW-01', 'Item Name':'Acetone', 'Vendor Name':'North Chemicals', Preferred_Vendor:'NC-01', Unit:'L', Usable_SOH:12, Reorder_Level:5, Last_Price:30},
+      {'Item Code':'RAW-02', 'Item Name':'Ethanol', 'Vendor Name':'Another Supplier', Preferred_Vendor:'AS-02', Unit:'L', Usable_SOH:8, Reorder_Level:4, Last_Price:22}
+    ],
+    quotes: [
+      {'Item Code':'RAW-01', 'Item Name':'Acetone', Vendor:'North Chemicals', Quote:'Q-101', Rate_Ex_GST:32, 'Stock Unit':'L', Landed_Ex_GST_StdOrder:35, MOQ_Pack:'5 L', Lead_Time_Days:3, Payment:'Net 30'},
+      {'Item Code':'RAW-03', 'Item Name':'Methanol', Vendor:'Quote-only <Vendor>', Quote:'Q-102', Rate_Ex_GST:40, 'Stock Unit':'L'}
+    ],
+    draft_pos: [
+      {po_id:'PO-101', vendor_code:'NC-01', vendor_name:'North Chemicals', status:'DRAFT', item_code:'RAW-01', item_name:'Acetone', qty:5, unit:'L', pending_qty:5, expected_date:'2026-07-01', total_ex_gst:160}
+    ],
+    open_pos: [
+      {po_id:'PO-102', vendor_code:'NC-01', vendor_name:'North Chemicals', status:'OPEN', item_code:'RAW-01', item_name:'Acetone', qty:10, unit:'L', pending_qty:4, expected_date:'2026-07-05', total_ex_gst:320}
+    ]
+  });
+
+  app.renderVendorDirectory();
+  const list = nodes.get('vendor-list-table').innerHTML;
+  assert.match(list, /North Chemicals/);
+  assert.match(list, /Quote-only &lt;Vendor&gt;/);
+  assert.equal((list.match(/North Chemicals/g) || []).length, 1);
+  assert.match(list, /<td>1<\/td>\s*<td>1<\/td>\s*<td>2<\/td>/);
+
+  app.selectVendor('code:nc-01');
+  assert.equal(nodes.get('vendor-list-view').classList.contains('hidden'), true);
+  assert.equal(nodes.get('vendor-detail-view').classList.contains('hidden'), false);
+  assert.equal(nodes.get('inventory-vendors-view').classList.contains('hidden'), false);
+  assert.equal(nodes.get('inventory-stock-view').classList.contains('hidden'), true);
+  const detail = nodes.get('vendor-detail').innerHTML;
+  assert.match(detail, /RAW-01/);
+  assert.match(detail, /Q-101/);
+  assert.match(detail, /PO-101/);
+  assert.match(detail, /PO-102/);
+  assert.doesNotMatch(detail, /Quote-only|Another Supplier/);
+
+  app.backToVendorList();
+  assert.equal(nodes.get('vendor-list-view').classList.contains('hidden'), false);
+  assert.equal(nodes.get('vendor-detail-view').classList.contains('hidden'), true);
+});
+
+test('vendor records with different codes are not merged by a shared display name', () => {
+  const {app, nodes} = createDashboard();
+  app.setState({
+    inventory: [
+      {'Item Code':'RAW-01', 'Item Name':'Acetone', 'Vendor Name':'Shared Name', Preferred_Vendor:'V-01'},
+      {'Item Code':'RAW-02', 'Item Name':'Ethanol', 'Vendor Name':'Shared Name', Preferred_Vendor:'V-02'}
+    ],
+    quotes:[],
+    draft_pos:[],
+    open_pos:[]
+  });
+
+  app.renderVendorDirectory();
+  const list = nodes.get('vendor-list-table').innerHTML;
+  assert.equal((list.match(/Shared Name/g) || []).length, 2);
+  assert.match(list, /V-01/);
+  assert.match(list, /V-02/);
+});
+
+test('vendor directory shows a truthful empty state when no vendor records exist', () => {
+  const {app, nodes} = createDashboard();
+  app.setState({inventory:[], quotes:[], draft_pos:[], open_pos:[]});
+
+  app.renderVendorDirectory();
+
+  assert.match(nodes.get('vendor-list-table').innerHTML, /No vendor records are available/);
 });
