@@ -72,12 +72,6 @@
   .eyebrow { margin: 0 0 5px !important; color: #748596 !important; font-size: 9px !important; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
   .heading-actions { display: flex; align-items: center; gap: 9px; }
   .date-chip { display: flex; align-items: center; gap: 8px; min-height: 35px; padding: 0 11px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: #344356; font-size: 11px; font-weight: 600; white-space: nowrap; }
-  .attention-banner { display: flex; align-items: center; gap: 14px; min-height: 71px; margin-bottom: 14px; padding: 12px 17px; overflow: hidden; border: 1px solid #d5ebe1; border-radius: 12px; background: linear-gradient(100deg, #eaf8f0, #dcefe6 70%, #cbe5d8); }
-  .attention-icon { display: grid; place-items: center; width: 46px; height: 46px; flex: 0 0 46px; border-radius: 13px; background: #d3f1dc; color: #188452; font-size: 22px; }
-  .attention-copy { min-width: 0; flex: 1; }
-  .attention-copy strong { display: block; font-size: 14px; }
-  .attention-copy span { display: block; margin-top: 2px; color: #536f66; font-size: 11px; }
-  .attention-banner .btn { flex: 0 0 auto; }
   .supply-details { margin: -5px 0 14px; color: #80524e; font-size: 10px; }
   .supply-details summary { width: fit-content; cursor: pointer; }
   .supply-details .alert-bar { margin: 8px 0 0; }
@@ -262,8 +256,6 @@
     .page-heading { align-items: flex-start; flex-direction: column; }
     .page-heading h1 { font-size: 20px; }
     .heading-actions { width: 100%; justify-content: space-between; }
-    .attention-banner { align-items: flex-start; padding: 11px; }
-    .attention-banner .btn { display: none; }
     .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
     .dashboard-column:last-child { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
     .quick-action-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -349,11 +341,6 @@
     <div class="page-heading">
       <div><p class="eyebrow">Workspace / Overview</p><h1>Good afternoon, Gopi</h1><p>Current operational snapshot from the connected database.</p></div>
       <div class="heading-actions"><span class="date-chip" id="database-date">▣&nbsp; Loading database date…</span><button class="btn btn-primary" onclick="openSuperIntelligence()">＋ Create request</button></div>
-    </div>
-    <div class="attention-banner">
-      <div class="attention-icon">✧</div>
-      <div class="attention-copy"><strong>Stay ahead on inventory & procurement</strong><span id="attention-summary">Loading current operational risks...</span></div>
-      <button class="btn btn-outline" onclick="showTab('inventory', document.getElementById('nav-inventory'))">Review now&nbsp; →</button>
     </div>
     <details class="supply-details hidden" id="supply-details"><summary>View database-backed safety & supply notice</summary><div class="alert-bar" id="supply-notice"></div></details>
     <div class="kpi-grid" id="kpi-grid"></div>
@@ -879,7 +866,6 @@ function renderCriticalActions() {
   ].filter(action => action.count > 0);
   document.getElementById('critical-count').textContent = `${actions.length} items`;
   document.getElementById('critical-count-button').textContent = actions.length;
-  document.getElementById('attention-summary').textContent = `${actions.length} items need immediate attention to avoid project delays.`;
   setActionBadge('request-count', STATE.requests.filter(request => request.status === 'ACTIVE').length);
   setActionBadge('exception-count', reviewRequests.length);
   setActionBadge('exceptions-tab-count', reviewRequests.length);
