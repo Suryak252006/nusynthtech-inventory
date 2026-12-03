@@ -30,6 +30,12 @@ Project suggestions and quote comparisons are populated from available database 
 
 This keeps the UI aligned with the records that exist and avoids presenting sample values as real operations.
 
+### Temporary database-outage recovery
+
+The web process now starts when Supabase configuration is present even if the database is temporarily unreachable. `/healthz` reports process liveness independently of Supabase, and `/readyz` checks whether dashboard reads succeed. Transient GET failures retry once; mutation requests are never retried automatically because an earlier attempt may already have committed. On the browser side, failed or malformed data clears stale state, retains the dashboard layout, and exposes a retry action.
+
+This makes temporary outages recoverable without substituting local or stale stock data or risking duplicate writes.
+
 ### Exports read a shared database snapshot
 
 The Level 1/2/3 scripts now use shared report functions backed by the current database state rather than missing spreadsheet inputs or embedded sample records. The existing CSV filenames are retained for compatibility. In particular, `level1_cleaned_ledger.csv` now contains available `stock_transactions` rows; it is not a reconstructed historical ledger.
@@ -41,6 +47,8 @@ This preserves the existing export entry points while ensuring exported values c
 Configuration now loads from the ignored `nusynthtech-inventory.env` file by default, supports environment overrides, uses repository-relative output/cache paths, and permits model selection through `GROQ_MODEL`. The previous configured Groq model returned a 404 for the available key during testing; `openai/gpt-oss-20b` was verified and is now the default.
 
 The README and runtime-context documents describe the actual data flow and schema limitations. The existing audit report and output files are identified as historical snapshots, not runtime inputs.
+
+Database and browser recovery behavior is covered by targeted regression tests.
 
 ## Existing schema constraints and deliberate non-changes
 
@@ -54,7 +62,8 @@ The refactor uses the existing schema; it does not add tables, columns, migratio
 
 ## Validation performed
 
-- `py -3.12 -m unittest discover -s tests -v`: 31 tests passed; the opt-in local Supabase read test was skipped because it was not enabled.
+- `py -3.12 -m unittest discover -s tests -v`: 35 tests passed; the opt-in local Supabase read test was skipped because it was not enabled.
+- `node --test tests/dashboard_recovery.test.cjs`: 1 browser recovery test passed.
 - Python modules compiled successfully with `compileall`.
 - The inline browser JavaScript passed Node syntax validation.
 - `git diff --check` passed.

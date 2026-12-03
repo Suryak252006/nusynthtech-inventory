@@ -15,7 +15,7 @@ By default, local configuration is loaded from the ignored `nusynthtech-inventor
 
 The tested default Groq model is `openai/gpt-oss-20b`; configure `GROQ_MODEL` if the account uses a different model. If `GROQ_API_KEY` is absent or the AI call fails, the fallback matches only item names/codes present in the live catalog and asks for confirmation rather than relying on a bundled alias or pack-size list.
 
-Open `http://localhost:8080`. Startup requires a reachable Supabase project; there is no local CSV/JSON fallback.
+Open `http://localhost:8080`. Required Supabase configuration must be present for startup, but a temporary database outage does not terminate the web process. There is no local CSV/JSON fallback. `GET /healthz` checks process liveness, while `GET /readyz` verifies the dashboard's database reads. Transient reads retry once; writes are never automatically retried. The dashboard preserves its layout and offers a retry action when live data is unavailable.
 
 ## Data flow and current schema limits
 
@@ -56,9 +56,10 @@ Run offline unit, HTTP integration, and report-export tests:
 
 ```powershell
 py -3.12 -m unittest discover -s tests -v
+node --test tests/dashboard_recovery.test.cjs
 ```
 
-These tests do not call Groq or mutate Supabase. An optional read-only database check is restricted to a loopback/local Supabase URL. Start a local Supabase stack, set `NUSYNTH_TEST_SUPABASE_URL` and `NUSYNTH_TEST_SUPABASE_SERVICE_ROLE_KEY` in the shell, then opt in:
+These tests do not call Groq or mutate Supabase. The Node test exercises browser recovery from failed reads, malformed data, and render errors. An optional read-only database check is restricted to a loopback/local Supabase URL. Start a local Supabase stack, set `NUSYNTH_TEST_SUPABASE_URL` and `NUSYNTH_TEST_SUPABASE_SERVICE_ROLE_KEY` in the shell, then opt in:
 
 ```powershell
 $env:NUSYNTH_RUN_SUPABASE_INTEGRATION = "1"

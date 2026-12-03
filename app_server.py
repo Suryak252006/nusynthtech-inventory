@@ -5,6 +5,8 @@ Workflow: Request -> Groq AI Parse -> Stock Check -> Issue OR Draft PO -> Approv
 """
 
 import json
+import logging
+import time
 import os
 import re
 import urllib.request
@@ -21,6 +23,7 @@ from groq_ai_engine import (
 )
 
 STATIC_DIR = BASE_DIR / "static"
+LOGGER = logging.getLogger("nusynth")
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
 # This key is server-only. It must be the project's service-role/secret key; never put it in HTML.
@@ -49,15 +52,28 @@ def sb_request(method: str, table_or_rpc: str, query: str = "", payload=None):
     req.add_header("Authorization", f"Bearer {SUPABASE_SERVICE_ROLE_KEY}")
     req.add_header("Content-Type", "application/json")
     req.add_header("Prefer", "return=representation")
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            body = resp.read().decode("utf-8")
-            return json.loads(body) if body else []
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")[:1000]
-        raise DataStoreError(f"Supabase {method} {table_or_rpc} failed ({exc.code}): {detail}") from exc
-    except Exception as exc:
-        raise DataStoreError(f"Supabase {method} {table_or_rpc} unavailable: {exc}") from exc
+    # Reads are safe to retry; stock mutations are not (the first attempt may commit).
+    attempts = 2 if method == "GET" else 1
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                body = resp.read().decode("utf-8")
+                return json.loads(body) if body else []
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:1000]
+            if attempt + 1 < attempts and exc.code in (429, 502, 503, 504):
+                LOGGER.warning("Retrying %s %s after HTTP %s", method, table_or_rpc, exc.code)
+                time.sleep(0.3)
+                continue
+            raise DataStoreError(f"Supabase {method} {table_or_rpc} failed ({exc.code}): {detail}") from exc
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            if attempt + 1 < attempts:
+                LOGGER.warning("Retrying %s %s after %s", method, table_or_rpc, type(exc).__name__)
+                time.sleep(0.3)
+                continue
+            raise DataStoreError(f"Supabase {method} {table_or_rpc} unavailable: {exc}") from exc
+        except Exception as exc:
+            raise DataStoreError(f"Supabase {method} {table_or_rpc} unavailable: {exc}") from exc
 
 
 def sb_rpc(name: str, payload: dict):
@@ -336,11 +352,20 @@ class AppHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
-        if parsed.path == "/api/state":
+        if parsed.path == "/healthz":
+            # Liveness is deliberately independent of the database.
+            self._send_json({"status": "ok"})
+            return
+        if parsed.path in ("/api/state", "/readyz"):
             try:
-                self._send_json(load_state_from_db())
+                state = load_state_from_db()
+                self._send_json({"status": "ready"} if parsed.path == "/readyz" else state)
             except DataStoreError as exc:
-                self._send_json({"error": str(exc), "source": "Supabase"}, 503)
+                LOGGER.error("Database read failed for %s: %s", parsed.path, exc)
+                self._send_json({"error": "Live database data unavailable", "source": "Supabase"}, 503)
+            except Exception:
+                LOGGER.exception("Unexpected state processing error for %s", parsed.path)
+                self._send_json({"error": "Server could not process database data", "source": "backend"}, 500)
             return
         if parsed.path in ("/", "/index.html"):
             try:
@@ -483,10 +508,11 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def log_message(self, format, *args):
-        pass
+        LOGGER.info("%s %s", self.address_string(), format % args)
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     STATIC_DIR.mkdir(parents=True, exist_ok=True)
     missing_config = []
     if not SUPABASE_URL:
@@ -501,10 +527,8 @@ if __name__ == "__main__":
             "and redeploy. See the README's Render deployment section. "
             "Keep the service-role key server-only; never add it to static/index.html."
         )
-    try:
-        load_state_from_db()
-    except DataStoreError as exc:
-        raise SystemExit(f"Supabase connection check failed; local files are not used as a fallback: {exc}")
+    # Bind even if Supabase is temporarily unreachable. /readyz and /api/state
+    # report readiness; no offline/local database is substituted.
     port = int(os.environ.get("PORT", 8080))
     server = HTTPServer(("0.0.0.0", port), AppHandler)
     print(f"NuSynthTech Storekeeper Dashboard running on http://0.0.0.0:{port}")

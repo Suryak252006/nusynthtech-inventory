@@ -310,7 +310,7 @@ class AppHTTPIntegrationTests(unittest.TestCase):
 
         self.assertEqual(status, 503)
         self.assertEqual(body["source"], "Supabase")
-        self.assertEqual(body["error"], "database unavailable")
+        self.assertEqual(body["error"], "Live database data unavailable")
 
     def test_state_route_returns_loaded_database_state(self):
         expected = self.sample_state()

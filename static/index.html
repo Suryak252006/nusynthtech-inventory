@@ -208,6 +208,7 @@
   .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
   .requester-row { grid-template-columns: minmax(220px, 460px); }
   .hidden { display: none !important; }
+  #workspace-main[data-load-state]:not([data-load-state="ready"]) > section { display: none !important; }
   .scroll { overflow-x: auto; }
   .alert-bar { background: #fff3f1; border: 1px solid #f3d7d2; border-left: 4px solid #e0635e; color: #784b48; padding: 12px 15px; border-radius: 8px; margin-bottom: 14px; font-size: 11px; }
   .alert-bar strong { color: #9d4645; }
@@ -319,7 +320,12 @@
       </div>
     </header>
 
-<main>
+<main id="workspace-main" data-load-state="loading">
+  <div id="state-notice" class="card" role="status" aria-live="polite">
+    <h2 id="state-notice-title">Loading workspace…</h2>
+    <p id="state-notice-message">Reading the live database. No local fallback is used.</p>
+    <button id="state-retry" class="btn btn-primary hidden" type="button" onclick="loadState()">Retry connection</button>
+  </div>
   <!-- TAB 1: ACTION CENTER -->
   <section id="tab-action">
     <div class="page-heading">
@@ -597,27 +603,63 @@ function openSuperIntelligence(btn) {
   document.getElementById('wa-msg')?.focus();
 }
 
-async function loadState() {
-  try {
-    const r = await fetch('/api/state', {cache:'no-store'});
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error || `Database load failed (${r.status})`);
-    STATE = data;
-    renderAll();
-    return true;
-  } catch (error) {
-    STATE = null;
-    document.querySelector('main').innerHTML = `<section class="card"><h1>Database connection required</h1><p>${escapeHTML(error.message)}</p><p>This app has no local JSON/CSV fallback. Reconnect the Supabase backend and reload.</p></section>`;
-    return false;
+let stateLoadInFlight = null;
+const STATE_ARRAYS = ['inventory', 'requests', 'draft_pos', 'open_pos', 'quotes', 'live_txns'];
+
+function setWorkspaceLoadState(stage, title, message) {
+  document.getElementById('workspace-main').dataset.loadState = stage;
+  document.getElementById('state-notice').classList.toggle('hidden', stage === 'ready');
+  document.getElementById('state-notice-title').textContent = title;
+  document.getElementById('state-notice-message').textContent = message;
+  document.getElementById('state-retry').classList.toggle('hidden', stage === 'loading' || stage === 'ready');
+}
+
+function showStateFailure(stage, error) {
+  // Never delete dashboard nodes or keep stale state available for stock actions.
+  STATE = null;
+  console.error('[NuSynth] ' + stage, error);
+  const isRender = stage === 'render-error';
+  setWorkspaceLoadState(stage,
+    isRender ? 'Dashboard rendering error' : 'Database data unavailable',
+    isRender
+      ? 'The API responded, but the dashboard could not render. Retry or reload; see the browser console for the exact error.'
+      : 'Could not retrieve current database data. No local fallback or stale stock is shown. Retry the connection.');
+  return false;
+}
+
+function renderSnapshot(data) {
+  if (!data || !STATE_ARRAYS.every(key => Array.isArray(data[key]))) {
+    return showStateFailure('data-error', new Error('Invalid /api/state response shape'));
   }
+  STATE = data;
+  try {
+    renderAll();
+  } catch (error) {
+    return showStateFailure('render-error', error);
+  }
+  setWorkspaceLoadState('ready', '', '');
+  return true;
+}
+
+function loadState() {
+  if (stateLoadInFlight) return stateLoadInFlight;
+  setWorkspaceLoadState('loading', 'Loading workspace…', 'Reading current stock and procurement records.');
+  stateLoadInFlight = (async () => {
+    let data;
+    try {
+      const response = await fetch('/api/state', {cache:'no-store'});
+      if (!response.ok) throw new Error('GET /api/state returned HTTP ' + response.status);
+      data = await response.json();
+    } catch (error) {
+      return showStateFailure('connection-error', error);
+    }
+    return renderSnapshot(data);
+  })().finally(() => { stateLoadInFlight = null; });
+  return stateLoadInFlight;
 }
 
 async function refreshAfterMutation(res) {
-  if (res.state) {
-    STATE = res.state;
-    renderAll();
-    return true;
-  }
+  if (res.state) return renderSnapshot(res.state);
   return await loadState();
 }
 
@@ -762,6 +804,7 @@ function renderAll() {
   renderRecentActivity();
   renderProjectReadiness();
   renderRequests();
+  renderDataExceptions();
   renderPOs();
   renderInventory();
   renderQuotes();
