@@ -168,6 +168,31 @@
   .settings-link:hover { border-color: #9dcab4; background: #f7fbf8; }
   .settings-link strong { color: #263545; font-size: 12px; }
   .settings-link span { color: var(--muted); font-size: 10px; }
+  .project-overview-grid { display: grid; grid-template-columns: minmax(230px, .75fr) minmax(0, 1.8fr); gap: 14px; align-items: start; }
+  .project-list-card, .project-detail-card { margin-bottom: 0; }
+  .project-list-card h2 { align-items: center; }
+  .project-list-card h2 input { width: min(190px, 55%); }
+  .project-list { display: grid; gap: 7px; max-height: 68vh; overflow-y: auto; }
+  .project-list-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; text-align: left; cursor: pointer; }
+  .project-list-item:hover { border-color: #9dcab4; background: #f7fbf8; }
+  .project-list-item[aria-pressed="true"] { border-color: #54a981; background: #eef8f1; box-shadow: inset 3px 0 #16845f; }
+  .project-list-copy { min-width: 0; }
+  .project-list-copy strong, .project-list-copy span { display: block; }
+  .project-list-copy strong { overflow: hidden; color: #263545; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .project-list-copy span { margin-top: 3px; color: var(--muted); font-size: 9px; }
+  .project-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .project-detail-header h2 { margin: 0 0 4px; font-size: 18px; }
+  .project-detail-header p { margin: 0; color: var(--muted); font-size: 10px; }
+  .project-detail-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
+  .project-detail-stat { padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfd; }
+  .project-detail-stat strong, .project-detail-stat span { display: block; }
+  .project-detail-stat strong { color: #243444; font-size: 16px; }
+  .project-detail-stat span { margin-top: 2px; color: var(--muted); font-size: 9px; }
+  .project-detail-section { margin-top: 17px; }
+  .project-detail-section h3 { margin: 0 0 8px; font-size: 12px; }
+  .project-detail-note { margin: 0 0 9px; color: var(--muted); font-size: 10px; }
+  .project-vendor-list { display: grid; gap: 3px; }
+  .project-vendor-list span { display: block; }
   .search-results { position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 50; overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: #fff; box-shadow: 0 12px 30px rgba(20,40,58,.15); }
   .search-result { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 11px; border: 0; border-bottom: 1px solid #eef2f5; background: #fff; text-align: left; cursor: pointer; }
   .search-result:hover { background: #f4f9f6; }
@@ -255,6 +280,9 @@
     .inventory-controls input { width: 100%; min-width: 0; }
     .inventory-controls select { width: 140px; flex: 0 0 140px; }
     .settings-links { grid-template-columns: 1fr; }
+    .project-overview-grid { grid-template-columns: minmax(0, 1fr); }
+    .project-list { max-height: 260px; }
+    .project-detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 480px) {
     .topbar { gap: 6px; }
@@ -383,9 +411,15 @@
   </section>
 
   <section id="tab-projects" class="hidden">
-    <div class="card">
-      <h2>Project Readiness <span style="font-size:12px;font-weight:400;color:var(--muted)">Material coverage by R&D project</span><input id="project-search" placeholder="Filter projects..." style="width:170px" oninput="renderProjectReadiness()" /></h2>
-      <div class="scroll"><table id="project-readiness-table"></table></div>
+    <div class="page-heading">
+      <div><p class="eyebrow">Workspace / Projects</p><h1>Project overview</h1><p>Review saved requests, requesters, material coverage, and supplier context by project.</p></div>
+    </div>
+    <div class="project-overview-grid">
+      <div class="card project-list-card">
+        <h2><span>Projects</span><input id="project-search" placeholder="Filter projects..." oninput="renderProjectOverview()" /></h2>
+        <div id="project-list" class="project-list"></div>
+      </div>
+      <div id="project-detail" class="card project-detail-card" aria-live="polite"></div>
     </div>
   </section>
 
@@ -513,6 +547,7 @@
 
 <script>
 let STATE = null;
+let SELECTED_PROJECT = null;
 
 function toast(msg) {
   const el = document.getElementById('toast');
@@ -766,9 +801,9 @@ function selectSearchResultFromElement(element) {
     }
     renderRequests();
   } else if (kind === 'project') {
-    document.getElementById('project-search').value = query;
-    showTab('action', document.getElementById('nav-action'));
-    renderProjectReadiness();
+    document.getElementById('project-search').value = '';
+    showTab('projects', document.getElementById('nav-projects'));
+    selectProject(query);
   } else {
     document.getElementById('quote-search').value = query;
     openProcurementQuotes();
@@ -802,7 +837,7 @@ function renderAll() {
   renderInventoryHealth();
   renderProjectSummary();
   renderRecentActivity();
-  renderProjectReadiness();
+  renderProjectOverview();
   renderRequests();
   renderDataExceptions();
   renderPOs();
@@ -948,20 +983,114 @@ function renderRecentActivity() {
     <div class="activity-row"><span class="activity-icon ${item.kind}">${item.icon}</span><span class="activity-title">${escapeHTML(item.title)}</span><span class="activity-time">${escapeHTML(item.time)}</span></div>`).join('') : '<div class="search-empty">No activity recorded yet.</div>';
 }
 
-function renderProjectReadiness() {
+function selectProject(project) {
+  SELECTED_PROJECT = project;
+  renderProjectOverview();
+}
+
+function projectReadiness(requests) {
+  const active = requests.filter(request => request.status === 'ACTIVE');
+  if (!active.length) return {label:'No active demand', className:'pill-info'};
+  if (active.some(request => request.can_fulfill_now === 'NO (SHORTAGE)')) {
+    return {label:'At risk', className:'pill-danger'};
+  }
+  if (active.some(request => request.can_fulfill_now !== 'YES' || request.human_check)) {
+    return {label:'Needs review', className:'pill-warn'};
+  }
+  return {label:'Ready', className:'pill-ok'};
+}
+
+function renderProjectOverview() {
   const query = document.getElementById('project-search')?.value.trim().toLowerCase() || '';
   const projects = (STATE.projects || []).filter(project => project.toLowerCase().includes(query));
-  const rows = projects.map(proj => {
-    const reqs = STATE.requests.filter(r => r.project === proj && r.status === 'ACTIVE');
-    const shortages = reqs.filter(r => r.can_fulfill_now === 'NO (SHORTAGE)');
-    const ready = reqs.filter(r => r.can_fulfill_now === 'YES');
-    const itemsStr = reqs.length ? reqs.map(r => `<code>${escapeHTML(r.item_code)}</code> (${escapeHTML(r.qty_stock_unit)} ${escapeHTML(r.stock_unit)})`).join(', ') : '<span style="color:var(--muted)">No active requests</span>';
-    const badge = shortages.length
-      ? `<span class="pill pill-danger">AT RISK (${shortages.length} shortage)</span>`
-      : reqs.length ? `<span class="pill pill-ok">READY (${ready.length}/${reqs.length} covered)</span>` : `<span class="pill pill-info">IDLE</span>`;
-    return `<tr><td><strong>${escapeHTML(proj)}</strong></td><td>${reqs.length}</td><td>${itemsStr}</td><td>${badge}</td></tr>`;
+  const list = document.getElementById('project-list');
+  const detail = document.getElementById('project-detail');
+  if (!projects.includes(SELECTED_PROJECT)) SELECTED_PROJECT = projects[0] || null;
+
+  list.innerHTML = projects.length ? projects.map(project => {
+    const requests = STATE.requests.filter(request => request.project === project);
+    const active = requests.filter(request => request.status === 'ACTIVE');
+    const requesters = new Set(requests.map(request => request.requester).filter(name => name && name !== 'Unknown')).size;
+    const readiness = projectReadiness(requests);
+    return `<button type="button" class="project-list-item" aria-pressed="${project === SELECTED_PROJECT}" onclick="selectProject(${jsArg(project)})">
+      <span class="project-list-copy"><strong>${escapeHTML(project)}</strong><span>${active.length} active lines · ${requesters} known requesters</span></span>
+      <span class="pill ${readiness.className}">${readiness.label}</span>
+    </button>`;
+  }).join('') : '<div class="search-empty">No saved projects match this search.</div>';
+
+  detail.innerHTML = SELECTED_PROJECT
+    ? renderProjectDetail(SELECTED_PROJECT)
+    : '<div class="search-empty">Select a project to view its saved requests and supplier context.</div>';
+}
+
+function renderProjectDetail(project) {
+  const requests = STATE.requests.filter(request => request.project === project);
+  const activeRequests = requests.filter(request => request.status === 'ACTIVE');
+  const requesters = new Set(requests.map(request => request.requester).filter(name => name && name !== 'Unknown')).size;
+  const shortages = activeRequests.filter(request => request.can_fulfill_now === 'NO (SHORTAGE)').length;
+  const readiness = projectReadiness(requests);
+  const requestRows = requests.slice().reverse().map(request => {
+    const statusClass = request.status === 'ACTIVE' ? 'pill-info' :
+      ['CANCELLED', 'DUPLICATE'].includes(request.status) ? 'pill-warn' : 'pill-danger';
+    const stockClass = request.can_fulfill_now === 'YES' ? 'pill-ok' :
+      request.can_fulfill_now === 'NO (SHORTAGE)' ? 'pill-danger' : 'pill-warn';
+    return `<tr>
+      <td>${escapeHTML(request.msg_id || '—')}</td>
+      <td>${escapeHTML(request.requester || 'Unknown')}</td>
+      <td><code>${escapeHTML(request.item_code)}</code> ${escapeHTML(request.item_name)}</td>
+      <td>${request.qty_stock_unit === null || request.qty_stock_unit === '' ? '—' : escapeHTML(request.qty_stock_unit)} ${escapeHTML(request.stock_unit || '')}</td>
+      <td><span class="pill ${statusClass}">${escapeHTML(request.status || 'Unknown')}</span></td>
+      <td><span class="pill ${stockClass}">${escapeHTML(request.can_fulfill_now || 'Needs check')}</span></td>
+      <td>${escapeHTML(request.time || 'Historical')}</td>
+      <td>${escapeHTML(request.human_check || '—')}</td>
+    </tr>`;
   }).join('');
-  document.getElementById('project-readiness-table').innerHTML = `<thead><tr><th>Project</th><th>Active Lines</th><th>Requested Materials</th><th>Readiness Status</th></tr></thead><tbody>${rows || '<tr><td colspan="4" style="text-align:center;color:var(--muted)">No projects in saved requests yet.</td></tr>'}</tbody>`;
+
+  const itemCodes = [...new Set(activeRequests.map(request => request.item_code).filter(Boolean))];
+  const purchaseOrders = [...STATE.draft_pos, ...STATE.open_pos];
+  const vendorRows = itemCodes.map(code => {
+    const inventoryItem = STATE.inventory.find(item => item['Item Code'] === code);
+    const itemName = inventoryItem?.['Item Name'] || activeRequests.find(request => request.item_code === code)?.item_name || 'Unknown item';
+    const preferredVendor = inventoryItem?.['Vendor Name'] || inventoryItem?.Preferred_Vendor || 'Not recorded';
+    const quotes = STATE.quotes.filter(quote => quote['Item Code'] === code);
+    const orders = purchaseOrders.filter(order => order.item_code === code);
+    const quoteDetails = quotes.length ? quotes.map(quote => {
+      const rate = Number(quote.Rate_Ex_GST);
+      const rateText = Number.isFinite(rate) && rate > 0 ? ` · ₹${rate.toLocaleString('en-IN')}/${escapeHTML(quote['Stock Unit'] || '')}` : '';
+      return `<span>${escapeHTML(quote.Vendor || 'Vendor')} ${quote.Quote ? `(${escapeHTML(quote.Quote)})` : ''}${rateText}</span>`;
+    }).join('') : '<span>None recorded</span>';
+    const orderDetails = orders.length ? orders.map(order =>
+      `<span>${escapeHTML(order.po_id)} · ${escapeHTML(order.vendor_name || order.vendor_code || 'Vendor')} (${escapeHTML(order.status)})</span>`
+    ).join('') : '<span>None recorded</span>';
+    return `<tr>
+      <td><code>${escapeHTML(code)}</code> ${escapeHTML(itemName)}</td>
+      <td>${escapeHTML(preferredVendor)}</td>
+      <td><div class="project-vendor-list">${quoteDetails}</div></td>
+      <td><div class="project-vendor-list">${orderDetails}</div></td>
+    </tr>`;
+  }).join('');
+
+  return `<div class="project-detail-header">
+    <div><p class="eyebrow">Project overview</p><h2>${escapeHTML(project)}</h2><p>${requests.length} saved request lines · ${requesters} known requesters</p></div>
+    <span class="pill ${readiness.className}">${readiness.label}</span>
+  </div>
+  <div class="project-detail-metrics">
+    <div class="project-detail-stat"><strong>${requests.length}</strong><span>Saved request lines</span></div>
+    <div class="project-detail-stat"><strong>${activeRequests.length}</strong><span>Active requests</span></div>
+    <div class="project-detail-stat"><strong>${requesters}</strong><span>Known requesters</span></div>
+    <div class="project-detail-stat"><strong>${shortages}</strong><span>Shortage lines</span></div>
+  </div>
+  <section class="project-detail-section">
+    <h3>Request history</h3>
+    <div class="scroll"><table><thead><tr><th>Request</th><th>Requester</th><th>Requested material</th><th>Quantity</th><th>Status</th><th>Stock check</th><th>Request date</th><th>Review notes</th></tr></thead>
+      <tbody>${requestRows || '<tr><td colspan="8">No saved requests for this project.</td></tr>'}</tbody></table></div>
+  </section>
+  <section class="project-detail-section">
+    <h3>Supplier context for active requested items</h3>
+    <p class="project-detail-note">Preferred vendors come from the inventory catalog; quotes and purchase orders are matched by item. The current schema does not link vendors or POs directly to projects.</p>
+    <div class="scroll"><table><thead><tr><th>Requested item</th><th>Preferred vendor</th><th>Available quotes</th><th>Same-item purchase orders</th></tr></thead>
+      <tbody>${vendorRows || '<tr><td colspan="4">No active catalog items to show supplier context for.</td></tr>'}</tbody></table></div>
+  </section>`;
 }
 
 function renderPOs() {

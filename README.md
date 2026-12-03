@@ -23,6 +23,7 @@ Open `http://localhost:8080`. Required Supabase configuration must be present fo
 - Project suggestions are derived from non-empty project values in saved lab requests. There is no separate project-master table.
 - The AI receives the live item codes, names, and stock units. There is no alias table; AI may match an alias, while the offline fallback intentionally requires an exact catalog-name/code match.
 - Parsed AI results are shown for user confirmation and are not persisted by the parse endpoint. The current `lab_requests` table has no `needed_by` column, so requested dates are not part of saved dashboard state.
+- The Projects section lets users select a saved project to inspect its request history, requesters, stock coverage, and supplier context. Preferred vendors and quotes are matched to requested items; the current schema does not link purchase orders directly to projects.
 - Vendor quote comparison displays the normalized values stored in `vendor_quotes`; there is currently no AI quote-import endpoint.
 - Database writes use the existing `nusynth_*` RPCs. They remain disabled unless `NUSYNTH_ENABLE_UNAUTHENTICATED_DEMO_WRITES=true` is explicitly set. This demo switch is not an authentication system and should not be enabled on an internet-facing deployment.
 
@@ -56,10 +57,10 @@ Run offline unit, HTTP integration, and report-export tests:
 
 ```powershell
 py -3.12 -m unittest discover -s tests -v
-node --test tests/dashboard_recovery.test.cjs
+node --test tests/dashboard_recovery.test.cjs tests/project_overview.test.cjs
 ```
 
-These tests do not call Groq or mutate Supabase. The Node test exercises browser recovery from failed reads, malformed data, and render errors. An optional read-only database check is restricted to a loopback/local Supabase URL. Start a local Supabase stack, set `NUSYNTH_TEST_SUPABASE_URL` and `NUSYNTH_TEST_SUPABASE_SERVICE_ROLE_KEY` in the shell, then opt in:
+These tests do not call Groq or mutate Supabase. The Node tests cover browser recovery and selected-project request/vendor rendering. An optional read-only database check is restricted to a loopback/local Supabase URL. Start a local Supabase stack, set `NUSYNTH_TEST_SUPABASE_URL` and `NUSYNTH_TEST_SUPABASE_SERVICE_ROLE_KEY` in the shell, then opt in:
 
 ```powershell
 $env:NUSYNTH_RUN_SUPABASE_INTEGRATION = "1"

@@ -30,6 +30,8 @@ Project suggestions and quote comparisons are populated from available database 
 
 This keeps the UI aligned with the records that exist and avoids presenting sample values as real operations.
 
+The Projects section now drills into a selected project, showing its saved request history, requesters, active stock coverage, and supplier context. Vendor quotes, preferred vendors, and purchase orders are matched by requested item; the existing schema does not establish a direct project-to-vendor or project-to-PO relationship, so the interface labels that context rather than implying a direct link.
+
 ### Temporary database-outage recovery
 
 The web process now starts when Supabase configuration is present even if the database is temporarily unreachable. `/healthz` reports process liveness independently of Supabase, and `/readyz` checks whether dashboard reads succeed. Transient GET failures retry once; mutation requests are never retried automatically because an earlier attempt may already have committed. On the browser side, failed or malformed data clears stale state, retains the dashboard layout, and exposes a retry action.
