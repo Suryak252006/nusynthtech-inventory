@@ -157,11 +157,6 @@
   .inventory-controls { display: flex; align-items: center; gap: 8px; }
   .inventory-controls input { width: 220px; }
   .inventory-controls select { width: 145px; }
-  .settings-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .settings-link { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 15px; border: 1px solid var(--border); border-radius: 9px; background: #fff; text-align: left; cursor: pointer; }
-  .settings-link:hover { border-color: #9dcab4; background: #f7fbf8; }
-  .settings-link strong { color: #263545; font-size: 12px; }
-  .settings-link span { color: var(--muted); font-size: 10px; }
   .project-open-button, .vendor-open-button { padding: 0; border: 0; background: transparent; color: #14785d; font-size: 11px; font-weight: 700; text-align: left; cursor: pointer; }
   .project-open-button:hover, .vendor-open-button:hover { color: #075c47; text-decoration: underline; }
   .project-detail-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
@@ -264,7 +259,6 @@
     .inventory-controls { width: 100%; }
     .inventory-controls input { width: 100%; min-width: 0; }
     .inventory-controls select { width: 140px; flex: 0 0 140px; }
-    .settings-links { grid-template-columns: 1fr; }
     .project-detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 480px) {
@@ -306,10 +300,6 @@
       <details class="nav-group" open>
         <summary>Governance</summary>
         <button id="nav-data-audit" class="side-link" data-title="Data & Audit" onclick="showTab('data-audit', this)"><span class="nav-icon">▤</span>Data & Audit<span class="nav-badge alert hidden" id="exception-count">0</span></button>
-      </details>
-      <details class="nav-group" open>
-        <summary>System</summary>
-        <button id="nav-settings" class="side-link" data-title="Settings & Masters" onclick="showTab('settings', this)"><span class="nav-icon">⚙</span>Settings & Masters</button>
       </details>
     </nav>
     <div class="sidebar-foot"><strong>SHARED DEMO · NO LOGIN</strong>Role labels are not verified identities.</div>
@@ -525,17 +515,6 @@
     </div>
   </section>
 
-  <section id="tab-settings" class="hidden">
-    <div class="card">
-      <h2>Settings & Masters</h2>
-      <p style="color:var(--muted);font-size:11px;margin:0 0 14px;">Browse the master records used by the current workspace. Role selection remains available in the top bar.</p>
-      <div class="settings-links">
-        <button class="settings-link" onclick="showTab('inventory', document.getElementById('nav-inventory'))"><strong>Inventory catalog</strong><span id="settings-item-count">Loading catalog…</span></button>
-        <button class="settings-link" onclick="showTab('pos', document.getElementById('nav-pos')); showProcurementView('vendors')"><strong>Vendor master & quotes</strong><span id="settings-vendor-count">Supplier quote records</span></button>
-        <button class="settings-link" onclick="document.getElementById('role-select').focus()"><strong>Access role</strong><span>Change the current demo role from the top bar</span></button>
-      </div>
-    </div>
-  </section>
 </main>
   </div>
 </div>
@@ -850,7 +829,6 @@ function renderAll() {
   renderInventory();
   renderQuotes();
   renderVendorDirectory();
-  renderSettingsMasters();
   initQuoteSim();
 }
 
@@ -912,12 +890,6 @@ function setActionBadge(id, count) {
   if (!badge) return;
   badge.textContent = count;
   badge.classList.toggle('hidden', !count);
-}
-
-function renderSettingsMasters() {
-  document.getElementById('settings-item-count').textContent = `${STATE.inventory.length} catalog items · Open stock position`;
-  const vendors = new Set(STATE.quotes.map(quote => quote.Vendor).filter(Boolean));
-  document.getElementById('settings-vendor-count').textContent = `${vendors.size} vendors · Browse active quote records`;
 }
 
 function renderExposureChart() {
